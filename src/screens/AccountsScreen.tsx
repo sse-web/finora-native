@@ -1,6 +1,6 @@
 import { parseAmount } from '../utils/finance';
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../context/ThemeContext';
@@ -15,7 +15,7 @@ export const AccountsScreen: React.FC<{ onSelectTx: (tx: Transaction) => void }>
   const { theme } = useTheme();
   const {
     root, profile, updateRoot, updateProfile, navigate,
-    getAccountStats, getAccountColor, fmtMoney, showToast,
+    getAccountStats, getAccountColor, fmtMoney, showToast, curOf,
   } = useFinora();
 
   const [viewModal, setViewModal] = useState(false);
@@ -211,6 +211,42 @@ export const AccountsScreen: React.FC<{ onSelectTx: (tx: Transaction) => void }>
     const st = getAccountStats(acc);
     const col = getAccountColor(acc.colorId);
     const txs = profile.transactions.filter((t) => t.accountId === acc.id || t.toAccountId === acc.id);
+    const isLastActive = !acc.archived && profile.accounts.filter((a) => !a.archived).length <= 1;
+
+    const archive = () => {
+      if (isLastActive) return showToast('Keep at least 1 account');
+      updateProfile((p) => ({ ...p, accounts: p.accounts.map((a) => (a.id === acc.id ? { ...a, archived: true } : a)) }));
+      navigate('accounts');
+      showToast('Account archived');
+    };
+
+    const remove = () => {
+      if (isLastActive) return showToast('Keep at least 1 account');
+      if (txs.length) {
+        return Alert.alert('Account has transactions', `${acc.name} has ${txs.length}. Archive it to keep your history, or delete those transactions first.`, [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Archive', onPress: archive },
+        ]);
+      }
+      Alert.alert('Delete account?', `${acc.name} and its saved templates and recurring bills will be removed.`, [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            const uses = (x: { accountId: string; toAccountId?: string | null }) => x.accountId === acc.id || x.toAccountId === acc.id;
+            updateProfile((p) => ({
+              ...p,
+              accounts: p.accounts.filter((a) => a.id !== acc.id),
+              templates: p.templates.filter((x) => !uses(x)),
+              recurring: p.recurring.filter((x) => !uses(x)),
+            }));
+            navigate('accounts');
+            showToast('Account deleted');
+          },
+        },
+      ]);
+    };
 
     return (
       <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 18, paddingBottom: 110, gap: 14 }}>
@@ -226,18 +262,18 @@ export const AccountsScreen: React.FC<{ onSelectTx: (tx: Transaction) => void }>
 
         <LinearGradient colors={[col.hex, col.hex2]} style={styles.accCard}>
           <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 12 }}>{acc.type} · •••• {acc.number}</Text>
-          <Text style={{ color: '#FFFFFF', fontSize: 28, fontWeight: '800', marginTop: 6 }}>{fmtMoney(st.balance, acc.currencyCode)}</Text>
-          <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 11, marginTop: 4 }}>{acc.isOwed ? 'Owed' : 'Available'}</Text>
+          <Text style={{ color: '#FFFFFF', fontSize: 28, fontWeight: '800', marginTop: 6 }}>{fmtMoney(acc.isOwed ? Math.abs(st.balance) : st.balance, curOf(acc.id))}</Text>
+          <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 11, marginTop: 4 }}>{acc.isOwed ? (st.balance < 0 ? 'In credit' : 'Owed') : 'Available'}</Text>
         </LinearGradient>
 
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <View style={[styles.statBox, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <Text style={{ fontSize: 11, color: theme.textMuted }}>Income</Text>
-            <Text style={{ fontSize: 16, fontWeight: '800', color: theme.brand, marginTop: 4 }}>{fmtMoney(st.inc)}</Text>
+            <Text style={{ fontSize: 16, fontWeight: '800', color: theme.brand, marginTop: 4 }}>{fmtMoney(st.inc, curOf(acc.id))}</Text>
           </View>
           <View style={[styles.statBox, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <Text style={{ fontSize: 11, color: theme.textMuted }}>Expense</Text>
-            <Text style={{ fontSize: 16, fontWeight: '800', color: theme.danger, marginTop: 4 }}>{fmtMoney(st.exp)}</Text>
+            <Text style={{ fontSize: 16, fontWeight: '800', color: theme.danger, marginTop: 4 }}>{fmtMoney(st.exp, curOf(acc.id))}</Text>
           </View>
         </View>
 
@@ -253,7 +289,7 @@ export const AccountsScreen: React.FC<{ onSelectTx: (tx: Transaction) => void }>
               <View key={emi.id} style={[styles.sheetOpt, { backgroundColor: theme.surfaceMuted, marginTop: 8 }]}>
                 <Text style={{ fontSize: 13, fontWeight: '700', color: theme.textPrimary }}>{emi.title}</Text>
                 <Text style={{ fontSize: 11, color: theme.textMuted }}>
-                  {fmtMoney(emi.total / emi.months)}/mo · {emi.paidMonths}/{emi.months} paid
+                  {fmtMoney(emi.total / emi.months, curOf(acc.id))}/mo · {emi.paidMonths}/{emi.months} paid
                 </Text>
               </View>
             ))}
@@ -267,22 +303,13 @@ export const AccountsScreen: React.FC<{ onSelectTx: (tx: Transaction) => void }>
 
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Pressable
-            onPress={() => {
-              updateProfile((p) => ({ ...p, accounts: p.accounts.map((a) => (a.id === acc.id ? { ...a, archived: true } : a)) }));
-              navigate('accounts');
-              showToast('Account archived');
-            }}
+            onPress={archive}
             style={[styles.secondaryBtn, { backgroundColor: theme.surfaceMuted }]}
           >
             <Text style={{ fontWeight: '700', color: theme.textPrimary }}>Archive</Text>
           </Pressable>
           <Pressable
-            onPress={() => {
-              if (profile.accounts.filter((a) => !a.archived).length <= 1) { showToast('Keep at least 1 account'); return; }
-              updateProfile((p) => ({ ...p, accounts: p.accounts.filter((a) => a.id !== acc.id) }));
-              navigate('accounts');
-              showToast('Account deleted');
-            }}
+            onPress={remove}
             style={[styles.secondaryBtn, { backgroundColor: theme.dangerSoft }]}
           >
             <Text style={{ fontWeight: '700', color: theme.danger }}>Delete</Text>
@@ -354,8 +381,8 @@ export const AccountsScreen: React.FC<{ onSelectTx: (tx: Transaction) => void }>
                   </View>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '800' }}>{fmtMoney(st.balance, acc.currencyCode)}</Text>
-                  <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 10 }}>{acc.isOwed ? 'Owed' : 'Available'}</Text>
+                  <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '800' }}>{fmtMoney(acc.isOwed ? Math.abs(st.balance) : st.balance, curOf(acc.id))}</Text>
+                  <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 10 }}>{acc.isOwed ? (st.balance < 0 ? 'In credit' : 'Owed') : 'Available'}</Text>
                 </View>
               </View>
               {root.accountViewMode !== 'compact' && (
@@ -367,6 +394,20 @@ export const AccountsScreen: React.FC<{ onSelectTx: (tx: Transaction) => void }>
           </Pressable>
         );
       })}
+
+      {profile.accounts.filter((a) => a.archived).map((a) => (
+        <View key={a.id} style={[styles.header, styles.statBox, { flex: 0, backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <Text style={{ color: theme.textMuted }}>{a.name} · Archived</Text>
+          <Pressable
+            onPress={() => {
+              updateProfile((p) => ({ ...p, accounts: p.accounts.map((x) => (x.id === a.id ? { ...x, archived: false } : x)) }));
+              showToast('Account restored');
+            }}
+          >
+            <Text style={{ fontWeight: '700', color: theme.brand }}>Restore</Text>
+          </Pressable>
+        </View>
+      ))}
 
       <BottomSheetModal visible={viewModal} title="Accounts View Mode" onClose={() => setViewModal(false)}>
         {(['carousel', 'grid', 'compact', 'grouped', 'stacked'] as AccountViewMode[]).map((m) => (

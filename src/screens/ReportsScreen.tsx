@@ -11,7 +11,7 @@ import { BottomSheetModal } from '../components/BottomSheetModal';
 
 export const ReportsScreen: React.FC = () => {
   const { theme } = useTheme();
-  const { root, profile, updateRoot, navigate, getTotals, getCategoryBreakdown, getFilteredTx, fmtMoney, fmtShort, showToast } = useFinora();
+  const { root, profile, updateRoot, navigate, getTotals, getCategoryBreakdown, getFilteredTx, fmtMoney, fmtShort, showToast, curOf } = useFinora();
   const [chartMode, setChartMode] = useState<'bar' | 'line'>('bar');
   const [monthModal, setMonthModal] = useState(false);
   const [stmtModal, setStmtModal] = useState(false);
@@ -22,7 +22,7 @@ export const ReportsScreen: React.FC = () => {
 
   const exportCsv = async () => {
     try {
-      const rows = [['Date', 'Title', 'Category', 'Type', 'Amount'], ...getFilteredTx().map((t) => [t.date, t.title, t.category, t.type, String(t.amount)])];
+      const rows = [['Date', 'Title', 'Category', 'Type', 'Amount', 'Currency'], ...getFilteredTx().map((t) => [t.date, t.title, t.category, t.type, String(t.amount), curOf(t.accountId)])];
       const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
       const uri = `${FileSystem.cacheDirectory || ''}finora_statement.csv`;
       await FileSystem.writeAsStringAsync(uri, csv);
@@ -141,7 +141,7 @@ export const ReportsScreen: React.FC = () => {
         {getFilteredTx().slice(0, 8).map((tx) => (
           <View key={tx.id} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 }}>
             <Text style={{ fontSize: 12, color: theme.textPrimary }}>{tx.date} · {tx.title}</Text>
-            <Text style={{ fontSize: 12, fontWeight: '700', color: tx.type === 'income' ? theme.brand : theme.textPrimary }}>{fmtMoney(tx.amount)}</Text>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: tx.type === 'income' ? theme.brand : theme.textPrimary }}>{fmtMoney(tx.amount, curOf(tx.accountId))}</Text>
           </View>
         ))}
         <Pressable onPress={exportCsv} style={[styles.exportBtn, { backgroundColor: theme.brand }]}>

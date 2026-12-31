@@ -20,7 +20,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenProfile, onSelectT
   const {
     root, profile, currency, updateRoot, updateProfile, navigate,
     getTotals, getFilteredTx, getCategoryBreakdown, fmtMoney, fmtShort,
-    openNewTx, showToast,
+    openNewTx, showToast, curOf, toMain, setCurrency, logSaved,
   } = useFinora();
 
   const [monthModal, setMonthModal] = useState(false);
@@ -41,7 +41,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenProfile, onSelectT
 
   const labelTotals: Record<string, number> = {};
   periodTx.forEach((tx) => (tx.labels || []).forEach((l) => {
-    labelTotals[l] = (labelTotals[l] || 0) + (tx.type === 'expense' ? tx.amount : 0);
+    labelTotals[l] = (labelTotals[l] || 0) + (tx.type === 'expense' ? toMain(tx.amount, tx.accountId) : 0);
   }));
   const topLabels = Object.entries(labelTotals).sort((a, b) => b[1] - a[1]);
 
@@ -273,31 +273,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenProfile, onSelectT
                 <Pressable
                   key={tpl.id}
                   onPress={() => {
-                    updateProfile((p) => ({
-                      ...p,
-                      transactions: [
-                        {
-                          id: 'tx-' + Date.now(),
-                          title: tpl.title,
-                          category: tpl.category,
-                          type: tpl.type,
-                          amount: tpl.amount,
-                          accountId: tpl.accountId,
-                          description: 'From template',
-                          date: todayISO(),
-                          time: nowTime(),
-                          attachmentName: '',
-                          labels: [],
-                        },
-                        ...p.transactions,
-                      ],
-                    }));
-                    showToast(`Logged ${tpl.title} (${fmtShort(tpl.amount)})`);
+                    const problem = logSaved(tpl, 'From template', []);
+                    showToast(problem || `Logged ${tpl.title} (${fmtShort(tpl.amount, curOf(tpl.accountId))})`);
                   }}
                   style={[styles.tplChip, { backgroundColor: theme.brandSoft }]}
                 >
                   <Text style={{ fontSize: 12, fontWeight: '600', color: theme.brandDark }}>{tpl.title}</Text>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: theme.brand }}>{fmtShort(tpl.amount)}</Text>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: theme.brand }}>{fmtShort(tpl.amount, curOf(tpl.accountId))}</Text>
                 </Pressable>
               ))}
               <Pressable onPress={() => setTplModal(true)} style={[styles.tplChip, { borderWidth: 1, borderStyle: 'dashed', borderColor: theme.border }]}>
@@ -349,7 +331,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenProfile, onSelectT
           <Pressable
             key={c.code}
             onPress={() => {
-              updateProfile((p) => ({ ...p, currencyCode: c.code }));
+              setCurrency(c.code);
               setCurModal(false);
               showToast(`Currency: ${c.code}`);
             }}
@@ -374,7 +356,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenProfile, onSelectT
           value={tplAmt}
           onChangeText={setTplAmt}
           keyboardType="numeric"
-          placeholder="Amount"
+          placeholder={`Amount (${curOf(profile.accounts.find((a) => !a.archived)?.id || '')})`}
           placeholderTextColor={theme.textMuted}
           style={[styles.input, { backgroundColor: theme.surfaceMuted, borderColor: theme.border, color: theme.textPrimary, marginTop: 10 }]}
         />
@@ -384,7 +366,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenProfile, onSelectT
             if (!tplTitle.trim() || amt <= 0) return;
             updateProfile((p) => ({
               ...p,
-              templates: [...p.templates, { id: 'tpl-' + Date.now(), title: tplTitle.trim(), amount: amt, category: 'Food', accountId: p.accounts[0].id, type: 'expense' }],
+              templates: [...p.templates, { id: 'tpl-' + Date.now(), title: tplTitle.trim(), amount: amt, category: 'Food', accountId: (p.accounts.find((a) => !a.archived) || p.accounts[0]).id, type: 'expense' }],
             }));
             setTplTitle('');
             setTplAmt('');

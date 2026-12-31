@@ -34,3 +34,6 @@ export const parseAmount = (s: string) => {
   const ok = /^-?(\d+(\.\d*)?|\.\d+|\d{1,3}(,\d{2,3})*,\d{3}(\.\d*)?)$/.test(v);
   return ok ? Number(v.replace(/,/g, '')) : NaN;
 };
+
+/** Converts with the app's fixed rates (rateToINR in theme/colors), not live ones */
+export const convert = (n: number, from: number, to: number) => (from === to ? n : Math.round(((n * from) / to) * 100) / 100);

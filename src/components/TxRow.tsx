@@ -12,7 +12,7 @@ interface TxRowProps {
 
 export const TxRow: React.FC<TxRowProps> = ({ tx, onPress }) => {
   const { theme } = useTheme();
-  const { root, getCatMeta, getAccountById, fmtMoney } = useFinora();
+  const { root, getCatMeta, getAccountById, fmtMoney, curOf } = useFinora();
   const meta = getCatMeta(tx.type === 'transfer' ? 'Transfer' : tx.category);
   const acc = getAccountById(tx.accountId);
   const toAcc = tx.toAccountId ? getAccountById(tx.toAccountId) : null;
@@ -52,7 +52,7 @@ export const TxRow: React.FC<TxRowProps> = ({ tx, onPress }) => {
       >
         {root.hideBalance
           ? '••••'
-          : `${isInc ? '+' : isTr ? '⇄ ' : '-'}${fmtMoney(tx.amount)}`}
+          : `${isInc ? '+' : isTr ? '⇄ ' : '-'}${fmtMoney(tx.amount, curOf(tx.accountId))}`}
       </Text>
     </Pressable>
   );

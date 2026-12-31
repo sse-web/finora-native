@@ -39,6 +39,7 @@ export const AppNavigator: React.FC = () => {
     updateProfile,
     fmtMoney,
     getAccountById,
+    curOf,
     getCatMeta,
     openEditTx,
     openNewTx,
@@ -90,7 +91,7 @@ export const AppNavigator: React.FC = () => {
   };
 
   const handleDeleteTx = (tx: Transaction) => {
-    Alert.alert('Delete Transaction?', `Remove "${tx.title}" (${fmtMoney(tx.amount)})?`, [
+    Alert.alert('Delete Transaction?', `Remove "${tx.title}" (${fmtMoney(tx.amount, curOf(tx.accountId))})?`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -305,7 +306,7 @@ export const AppNavigator: React.FC = () => {
                 }}
               >
                 {selectedTx.type === 'income' ? '+' : selectedTx.type === 'expense' ? '-' : ''}
-                {fmtMoney(selectedTx.amount)}
+                {fmtMoney(selectedTx.amount, curOf(selectedTx.accountId))}
               </Text>
             </View>
 

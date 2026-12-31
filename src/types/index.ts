@@ -101,6 +101,8 @@ export interface RecurringBill {
   category: string;
   accountId: string;
   cycle: string;
+  type?: TxType;
+  toAccountId?: string | null;
 }
 
 export interface QuickTemplate {
@@ -110,6 +112,7 @@ export interface QuickTemplate {
   category: string;
   accountId: string;
   type: TxType;
+  toAccountId?: string | null;
 }
 
 export interface LendBorrowEntry {

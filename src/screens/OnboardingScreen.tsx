@@ -10,7 +10,7 @@ import { CURRENCIES, PAYDAY_OPTIONS } from '../theme/colors';
 
 export const OnboardingScreen: React.FC = () => {
   const { theme } = useTheme();
-  const { profile, currency, updateProfile, updateRoot, navigate, showToast, fmtShort, getAccountColor } = useFinora();
+  const { profile, currency, updateProfile, updateRoot, navigate, showToast, fmtShort, getAccountColor, curOf, setCurrency } = useFinora();
   const [step, setStep] = useState(0);
   const [nameInput, setNameInput] = useState(profile.name);
   const [numpad, setNumpad] = useState('0');
@@ -190,7 +190,7 @@ export const OnboardingScreen: React.FC = () => {
       {step === 4 && (
         <View style={{ gap: 14 }}>
           <Text style={[styles.stepTitle, { color: theme.textPrimary }]}>Log your first expense</Text>
-          <Text style={[styles.bigAmount, { color: theme.brand }]}>{currency.symbol}{numpad}</Text>
+          <Text style={[styles.bigAmount, { color: theme.brand }]}>{CURRENCIES.find((c) => c.code === curOf(paidAcc.id))?.symbol}{numpad}</Text>
 
           <Pressable onPress={() => setPaidSheet(true)} style={[styles.pickerRow, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -279,7 +279,7 @@ export const OnboardingScreen: React.FC = () => {
           <Pressable
             key={c.code}
             onPress={() => {
-              updateProfile((p) => ({ ...p, currencyCode: c.code }));
+              setCurrency(c.code);
               setCurModal(false);
             }}
             style={[styles.sheetOption, { backgroundColor: c.code === currency.code ? theme.brandSoft : theme.surfaceMuted }]}

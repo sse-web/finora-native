@@ -1,4 +1,4 @@
-import { parseAmount } from '../utils/finance';
+import { convert, parseAmount } from '../utils/finance';
 import React, { useMemo, useState } from 'react';
 import {
   Alert,
@@ -65,6 +65,10 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
     updateProfile,
     fmtMoney,
     getAccountById,
+    curOf,
+    toMain,
+    setCurrency,
+    logSaved,
     getAccountStats,
     getTotals,
     getCategoryBreakdown,
@@ -142,8 +146,8 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
   const accountsBalance = useMemo(() => {
     return profile.accounts
       .filter((a) => !a.archived && a.countInTotal && !a.excluded)
-      .reduce((sum, a) => sum + (a.isOwed ? -1 : 1) * getAccountStats(a).balance, 0);
-  }, [profile.accounts, getAccountStats]);
+      .reduce((sum, a) => sum + toMain((a.isOwed ? -1 : 1) * getAccountStats(a).balance, a.id), 0);
+  }, [profile.accounts, getAccountStats, toMain]);
 
   const Header = ({ title, right }: { title: string; right?: React.ReactNode }) => (
     <View style={styles.subHeader}>
@@ -718,7 +722,7 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
           />
           <TouchableOpacity
             onPress={() => {
-              const defAcc = profile.accounts[0]?.id || 'acc_bank';
+              const defAcc = profile.accounts.find((a) => !a.archived)?.id || 'acc_bank';
               const today = new Date().toISOString().slice(0, 10);
               const nowTime = new Date().toTimeString().slice(0, 5);
               updateProfile((p) => ({
@@ -729,7 +733,12 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
                     title: `Split Bill (${people} ways)`,
                     category: 'Food',
                     type: 'expense',
-                    amount: Math.round(perPerson * 100) / 100,
+                    // the bill is typed in the profile currency; store it in the account's
+                    amount: convert(
+                      Math.round(perPerson * 100) / 100,
+                      currency.rateToINR,
+                      (CURRENCIES.find((c) => c.code === curOf(defAcc)) || currency).rateToINR
+                    ),
                     accountId: defAcc,
                     description: `Total ${fmtMoney(grand)} split by ${people}`,
                     date: today,
@@ -877,7 +886,9 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
   // 7. RECURRING BILLS
   // =========================================================================
   if (screen === 'recurring') {
-    const monthlySum = profile.recurring.reduce((s, r) => s + r.amount, 0);
+    const monthlySum = profile.recurring
+      .filter((r) => (r.type || 'expense') === 'expense' && r.category !== 'Transfer')
+      .reduce((s, r) => s + toMain(r.amount, r.accountId), 0);
     return (
       <View style={[styles.container, { backgroundColor: theme.bg }]}>
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
@@ -901,31 +912,11 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
                   {r.cycle} · {getAccountById(r.accountId).name}
                 </Text>
               </View>
-              <Text style={{ fontWeight: '700', color: theme.textPrimary, marginRight: 10 }}>{fmtMoney(r.amount)}</Text>
+              <Text style={{ fontWeight: '700', color: theme.textPrimary, marginRight: 10 }}>{fmtMoney(r.amount, curOf(r.accountId))}</Text>
               <TouchableOpacity
                 onPress={() => {
-                  const today = new Date().toISOString().slice(0, 10);
-                  const nowTime = new Date().toTimeString().slice(0, 5);
-                  updateProfile((p) => ({
-                    ...p,
-                    transactions: [
-                      {
-                        id: 'tx_' + Date.now(),
-                        title: r.title,
-                        category: r.category,
-                        type: 'expense',
-                        amount: r.amount,
-                        accountId: r.accountId,
-                        description: `Recurring (${r.cycle})`,
-                        date: today,
-                        time: nowTime,
-                        attachmentName: '',
-                        labels: ['Recurring'],
-                      },
-                      ...p.transactions,
-                    ],
-                  }));
-                  showToast(`Logged ${r.title}`);
+                  const problem = logSaved(r, `Recurring (${r.cycle})`, ['Recurring']);
+                  showToast(problem || `Logged ${r.title}`);
                 }}
                 style={[styles.pillAction, { backgroundColor: theme.brandSoft }]}
               >
@@ -947,7 +938,7 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
             value={recAmt}
             onChangeText={setRecAmt}
             keyboardType="numeric"
-            placeholder="Amount"
+            placeholder={`Amount (${curOf(profile.accounts.find((a) => !a.archived)?.id || '')})`}
             placeholderTextColor={theme.textMuted}
             style={[styles.input, { backgroundColor: theme.inputBg, color: theme.textPrimary, borderColor: theme.border }]}
           />
@@ -971,7 +962,7 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
                     title: recTitle.trim(),
                     amount: parseAmount(recAmt) || 0,
                     category: 'Bills',
-                    accountId: p.accounts[0]?.id || 'acc_bank',
+                    accountId: p.accounts.find((a) => !a.archived)?.id || 'acc_bank',
                     cycle: recCycle.trim() || 'Monthly',
                   },
                 ],
@@ -1114,7 +1105,7 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
                   {tx.title} · {tx.date}
                 </Text>
               </View>
-              <Text style={{ fontWeight: '700', color: theme.textPrimary }}>{fmtMoney(tx.amount)}</Text>
+              <Text style={{ fontWeight: '700', color: theme.textPrimary }}>{fmtMoney(tx.amount, curOf(tx.accountId))}</Text>
             </TouchableOpacity>
           ))
         )}
@@ -1146,7 +1137,7 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
         .map((l) => l.trim())
         .filter(Boolean);
       if (lines.length === 0) return showToast('Paste CSV rows first');
-      const defAcc = profile.accounts[0]?.id || 'acc_bank';
+      const defAcc = profile.accounts.find((a) => !a.archived)?.id || 'acc_bank';
       const added: Transaction[] = [];
       lines.forEach((line, idx) => {
         if (idx === 0 && line.toLowerCase().includes('title')) return;
@@ -1472,7 +1463,7 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
           <TouchableOpacity
             key={c.code}
             onPress={() => {
-              updateProfile((p) => ({ ...p, currencyCode: c.code }));
+              setCurrency(c.code);
               setCurrencySheet(false);
               showToast(`Currency set to ${c.code}`);
             }}

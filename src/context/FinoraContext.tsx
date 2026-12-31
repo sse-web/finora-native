@@ -1,4 +1,4 @@
-import { currentMonthId, monthPrefix, nowTime, todayISO } from '../utils/finance';
+import { convert, currentMonthId, monthPrefix, nowTime, todayISO } from '../utils/finance';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, Share, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -14,6 +14,8 @@ import type {
   CategoryMeta,
   CurrencyMeta,
   ProfileData,
+  QuickTemplate,
+  RecurringBill,
   RootState,
   ScreenName,
   Transaction,
@@ -204,6 +206,10 @@ interface FinoraContextValue {
   getCatMeta: (name: string) => CategoryMeta;
   getAccountColor: (id: string) => { id: string; hex: string; hex2: string };
   getAccountById: (id: string) => Account;
+  curOf: (accountId: string) => string;
+  toMain: (amount: number, accountId: string) => number;
+  setCurrency: (code: string) => void;
+  logSaved: (item: QuickTemplate | RecurringBill, description: string, labels: string[]) => string | null;
   getAccountStats: (acc: Account) => { inc: number; exp: number; balance: number };
   getFilteredTx: () => Transaction[];
   getTotals: () => TotalsSummary;
@@ -217,6 +223,8 @@ interface FinoraContextValue {
   clearAllData: () => Promise<void>;
   importBackupJson: (jsonStr: string) => boolean;
 }
+
+const rateOf = (code: string) => (CURRENCIES.find((c) => c.code === code) || CURRENCIES[0]).rateToINR;
 
 const FinoraContext = createContext<FinoraContextValue | null>(null);
 
@@ -369,8 +377,63 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   const getAccountById = useCallback(
-    (id: string) => profile.accounts.find((a) => a.id === id) || profile.accounts[0],
-    [profile.accounts]
+    (id: string) =>
+      profile.accounts.find((a) => a.id === id) || { ...profile.accounts[0], id, name: 'Deleted account', currencyCode: profile.currencyCode },
+    [profile.accounts, profile.currencyCode]
+  );
+
+  // Amounts on a record are in its account's currency; totals are in the profile's currency
+  const curOf = useCallback(
+    (accountId: string) => profile.accounts.find((a) => a.id === accountId)?.currencyCode || profile.currencyCode,
+    [profile.accounts, profile.currencyCode]
+  );
+
+  const toMain = useCallback(
+    (amount: number, accountId: string) => convert(Number(amount) || 0, rateOf(curOf(accountId)), rateOf(profile.currencyCode)),
+    [curOf, profile.currencyCode]
+  );
+
+  const setCurrency = useCallback(
+    (code: string) =>
+      updateProfile((p) => {
+        // Nothing entered yet: just relabel. Otherwise accounts keep their currency and plan amounts are converted.
+        const unused =
+          !p.transactions.length && !p.goals.length && !p.assets.length && !p.loans.length &&
+          !p.lendBorrow.length && p.accounts.every((a) => !a.initialBalance);
+        if (unused) return { ...p, currencyCode: code, accounts: p.accounts.map((a) => ({ ...a, currencyCode: code })) };
+        const c = (n: number) => convert(n, rateOf(p.currencyCode), rateOf(code));
+        return {
+          ...p,
+          currencyCode: code,
+          accounts: p.accounts.map((a) => ({ ...a, currencyCode: a.currencyCode || p.currencyCode })),
+          monthlyBudget: c(p.monthlyBudget),
+          goals: p.goals.map((g) => ({ ...g, saved: c(g.saved), target: c(g.target) })),
+          assets: p.assets.map((a) => ({ ...a, value: c(a.value) })),
+          loans: p.loans.map((l) => ({ ...l, remaining: c(l.remaining), emi: c(l.emi) })),
+          lendBorrow: p.lendBorrow.map((x) => ({ ...x, amount: c(x.amount) })),
+        };
+      }),
+    [updateProfile]
+  );
+
+  const logSaved = useCallback(
+    (item: QuickTemplate | RecurringBill, description: string, labels: string[]) => {
+      const isIncomeCat = [...DEFAULT_INCOME_CATS, ...profile.customIncomeCats].some((c) => c.id === item.category);
+      // Items saved by older versions have no type, so work it out from the category
+      const type = item.type || (item.category === 'Transfer' ? 'transfer' : isIncomeCat ? 'income' : 'expense');
+      const usable = (id?: string | null) => profile.accounts.some((a) => a.id === id && !a.archived);
+      if (!usable(item.accountId)) return 'Its account is archived or deleted';
+      if (type === 'transfer' && (!usable(item.toAccountId) || item.toAccountId === item.accountId))
+        return 'No destination account. Save this transfer again.';
+      const tx: Transaction = {
+        id: 'tx-' + Date.now(), title: item.title, category: item.category, type, amount: item.amount,
+        accountId: item.accountId, toAccountId: type === 'transfer' ? item.toAccountId : null,
+        description, date: todayISO(), time: nowTime(), attachmentName: '', labels,
+      };
+      updateProfile((p) => ({ ...p, transactions: [tx, ...p.transactions] }));
+      return null;
+    },
+    [profile.accounts, profile.customIncomeCats, updateProfile]
   );
 
   const getAccountStats = useCallback(
@@ -383,14 +446,14 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         else if (tx.type === 'expense' && tx.accountId === acc.id) exp += amt;
         else if (tx.type === 'transfer') {
           if (tx.accountId === acc.id) exp += amt;
-          if (tx.toAccountId === acc.id) inc += amt;
+          if (tx.toAccountId === acc.id) inc += convert(amt, rateOf(curOf(tx.accountId)), rateOf(curOf(acc.id)));
         }
       }
       const start = Number(acc.initialBalance) || 0;
-      const balance = acc.isOwed ? Math.max(0, start + exp - inc) : start + inc - exp;
+      const balance = acc.isOwed ? start + exp - inc : start + inc - exp; // negative owed = in credit
       return { inc, exp, balance };
     },
-    [profile.transactions]
+    [profile.transactions, curOf]
   );
 
   const getFilteredTx = useCallback(() => {
@@ -405,19 +468,19 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     let totalIn = 0;
     let totalOut = 0;
     const activeAccs = profile.accounts.filter((a) => !a.archived);
-    const includedIds = new Set(activeAccs.filter((a) => !a.excluded).map((a) => a.id));
+    const includedIds = new Set(profile.accounts.filter((a) => !a.excluded).map((a) => a.id));
 
     for (const acc of activeAccs) {
       if (acc.excluded || !acc.countInTotal) continue;
       const st = getAccountStats(acc);
-      totalBalance += acc.isOwed ? -st.balance : st.balance;
+      totalBalance += toMain(acc.isOwed ? -st.balance : st.balance, acc.id);
     }
 
     const expensesList: Transaction[] = [];
     const dayMap: Record<string, number> = {};
     for (const tx of periodTx) {
       if (!includedIds.has(tx.accountId)) continue;
-      const amt = Number(tx.amount) || 0;
+      const amt = toMain(tx.amount, tx.accountId);
       if (tx.type === 'income') totalIn += amt;
       else if (tx.type === 'expense') {
         totalOut += amt;
@@ -438,7 +501,7 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         peakDay = d;
       }
     });
-    const largestExp = [...expensesList].sort((a, b) => b.amount - a.amount)[0] || null;
+    const largestExp = [...expensesList].sort((a, b) => toMain(b.amount, b.accountId) - toMain(a.amount, a.accountId))[0] || null;
     const monthlyRemaining = Math.max(0, profile.monthlyBudget - totalOut);
     const budgetPct = profile.monthlyBudget > 0 ? Math.min(100, Math.round((totalOut / profile.monthlyBudget) * 100)) : 0;
     const dailySafe = monthlyRemaining / 10;
@@ -471,7 +534,7 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       activeDays,
       expenseCount: expensesList.length,
     };
-  }, [getFilteredTx, profile, getAccountStats]);
+  }, [getFilteredTx, profile, getAccountStats, toMain]);
 
   const getCategoryBreakdown = useCallback(
     (accountFilterId?: string) => {
@@ -479,7 +542,8 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       for (const tx of getFilteredTx()) {
         if (tx.type !== 'expense') continue;
         if (accountFilterId && tx.accountId !== accountFilterId) continue;
-        map[tx.category] = (map[tx.category] || 0) + (Number(tx.amount) || 0);
+        if (!profile.accounts.some((a) => a.id === tx.accountId && !a.excluded)) continue;
+        map[tx.category] = (map[tx.category] || 0) + toMain(tx.amount, tx.accountId);
       }
       const entries = Object.entries(map).sort((a, b) => b[1] - a[1]);
       const total = entries.reduce((s, [, v]) => s + v, 0);
@@ -493,12 +557,12 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         })),
       };
     },
-    [getFilteredTx, getCatMeta]
+    [getFilteredTx, getCatMeta, profile.accounts, toMain]
   );
 
   const openNewTx = useCallback(
     (type: 'expense' | 'income' | 'transfer' = 'expense') => {
-      const defAcc = profile.accounts.find((a) => a.isDefault && !a.archived) || profile.accounts[0];
+      const defAcc = profile.accounts.find((a) => a.isDefault && !a.archived) || profile.accounts.find((a) => !a.archived) || profile.accounts[0];
       const secondAcc = profile.accounts.find((a) => !a.archived && a.id !== defAcc.id) || defAcc;
       const draft: AddTxDraft = {
         type,
@@ -624,6 +688,10 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         getCatMeta,
         getAccountColor,
         getAccountById,
+        curOf,
+        toMain,
+        setCurrency,
+        logSaved,
         getAccountStats,
         getFilteredTx,
         getTotals,

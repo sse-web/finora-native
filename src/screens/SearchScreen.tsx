@@ -8,7 +8,7 @@ import type { Transaction } from '../types';
 
 export const SearchScreen: React.FC<{ onSelectTx: (tx: Transaction) => void }> = ({ onSelectTx }) => {
   const { theme } = useTheme();
-  const { profile, fmtShort } = useFinora();
+  const { profile, fmtShort, toMain } = useFinora();
   const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | 'expense' | 'income' | 'transfer'>('all');
   const [sortMode, setSortMode] = useState<'date-desc' | 'date-asc' | 'amt-desc'>('date-desc');
@@ -24,13 +24,13 @@ export const SearchScreen: React.FC<{ onSelectTx: (tx: Transaction) => void }> =
   });
 
   if (sortMode === 'date-asc') list = [...list].reverse();
-  else if (sortMode === 'amt-desc') list = [...list].sort((a, b) => b.amount - a.amount);
+  else if (sortMode === 'amt-desc') list = [...list].sort((a, b) => toMain(b.amount, b.accountId) - toMain(a.amount, a.accountId));
 
   let inc = 0;
   let exp = 0;
   list.forEach((t) => {
-    if (t.type === 'income') inc += t.amount;
-    else if (t.type === 'expense') exp += t.amount;
+    if (t.type === 'income') inc += toMain(t.amount, t.accountId);
+    else if (t.type === 'expense') exp += toMain(t.amount, t.accountId);
   });
 
   return (

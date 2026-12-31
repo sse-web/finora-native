@@ -12,7 +12,7 @@ export const AddTransactionScreen: React.FC = () => {
   const { theme } = useTheme();
   const {
     root, profile, updateRoot, updateProfile, navigate,
-    getAllExpenseCats, getAllIncomeCats, getAccountById, fmtMoney, showToast,
+    getAllExpenseCats, getAllIncomeCats, getAccountById, fmtMoney, showToast, curOf,
   } = useFinora();
 
   const d = root.addTxDraft;
@@ -64,11 +64,11 @@ export const AddTransactionScreen: React.FC = () => {
         : [rec, ...p.transactions];
       const nextTemplates =
         mode === 'template'
-          ? [...p.templates, { id: 'tpl-' + Date.now(), title: rec.title, amount: amt, category: rec.category, accountId: rec.accountId, type: rec.type }]
+          ? [...p.templates, { id: 'tpl-' + Date.now(), title: rec.title, amount: amt, category: rec.category, accountId: rec.accountId, type: rec.type, toAccountId: rec.toAccountId }]
           : p.templates;
       const nextRec =
         mode === 'recurring'
-          ? [{ id: 'rec-' + Date.now(), title: rec.title, amount: amt, category: rec.category, accountId: rec.accountId, cycle: 'Monthly' }, ...p.recurring]
+          ? [{ id: 'rec-' + Date.now(), title: rec.title, amount: amt, category: rec.category, accountId: rec.accountId, cycle: 'Monthly', type: rec.type, toAccountId: rec.toAccountId }, ...p.recurring]
           : p.recurring;
       return { ...p, transactions: nextTxs, templates: nextTemplates, recurring: nextRec };
     });
@@ -87,7 +87,7 @@ export const AddTransactionScreen: React.FC = () => {
         ? 'Saved & pinned to Templates'
         : mode === 'recurring'
         ? 'Saved & added to Recurring'
-        : `Saved ${d.type}: ${fmtMoney(amt)}`
+        : `Saved ${d.type}: ${fmtMoney(amt, curOf(d.accountId))}`
     );
   };
 
@@ -166,7 +166,7 @@ export const AddTransactionScreen: React.FC = () => {
             <Text style={{ fontSize: 13, fontWeight: '700', color: theme.textPrimary }}>
               {d.type === 'transfer' ? 'Transfer account from' : 'Account'}
             </Text>
-            <Text style={{ fontSize: 11, color: theme.textMuted }}>{getAccountById(d.accountId).name}</Text>
+            <Text style={{ fontSize: 11, color: theme.textMuted }}>{getAccountById(d.accountId).name} · {curOf(d.accountId)}</Text>
           </View>
           <Ionicons name={accOpen ? 'chevron-up' : 'chevron-down'} size={18} color={theme.textMuted} />
         </Pressable>
