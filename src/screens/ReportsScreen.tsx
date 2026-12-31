@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import { CSV_HEADER, toCsv } from '../services/csv';
 import { useTheme } from '../context/ThemeContext';
 import { useFinora } from '../context/FinoraContext';
 import { BarOrLineChartSvg } from '../components/SvgCharts';
@@ -11,7 +12,7 @@ import { BottomSheetModal } from '../components/BottomSheetModal';
 
 export const ReportsScreen: React.FC = () => {
   const { theme } = useTheme();
-  const { root, profile, updateRoot, navigate, getTotals, getCategoryBreakdown, getFilteredTx, fmtMoney, fmtShort, showToast, curOf } = useFinora();
+  const { root, profile, updateRoot, navigate, getTotals, getCategoryBreakdown, getFilteredTx, fmtMoney, fmtShort, showToast, curOf, getAccountById } = useFinora();
   const [chartMode, setChartMode] = useState<'bar' | 'line'>('bar');
   const [monthModal, setMonthModal] = useState(false);
   const [stmtModal, setStmtModal] = useState(false);
@@ -22,8 +23,14 @@ export const ReportsScreen: React.FC = () => {
 
   const exportCsv = async () => {
     try {
-      const rows = [['Date', 'Title', 'Category', 'Type', 'Amount', 'Currency'], ...getFilteredTx().map((t) => [t.date, t.title, t.category, t.type, String(t.amount), curOf(t.accountId)])];
-      const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const nameOf = (id?: string | null) => (id ? getAccountById(id).name : '');
+      const csv = toCsv([
+        CSV_HEADER,
+        ...getFilteredTx().map((t) => [
+          t.date, t.title, t.category, t.type, String(t.amount), curOf(t.accountId),
+          nameOf(t.accountId), nameOf(t.toAccountId), t.time, t.description, (t.labels || []).join(';'),
+        ]),
+      ]);
       const uri = `${FileSystem.cacheDirectory || ''}finora_statement.csv`;
       await FileSystem.writeAsStringAsync(uri, csv);
       if (await Sharing.isAvailableAsync()) {

@@ -1,4 +1,4 @@
-import { convert, parseAmount } from '../utils/finance';
+import { convert, parseAmount, todayISO } from '../utils/finance';
 import React, { useMemo, useState } from 'react';
 import {
   Alert,
@@ -22,6 +22,8 @@ import { useFinora } from '../context/FinoraContext';
 import { CURRENCIES } from '../theme/colors';
 import { BottomSheetModal } from '../components/BottomSheetModal';
 import { DonutSvg } from '../components/SvgCharts';
+import { decryptBackup, encryptBackup, isEncryptedBackup, MIN_PASSPHRASE } from '../services/backupCrypto';
+import { CSV_HEADER, readCsv } from '../services/csv';
 import { checkForUpdates } from '../services/updater';
 import type { HomeWidgetsConfig, ScreenName, Transaction } from '../types';
 
@@ -130,6 +132,12 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
   const [restoreJsonText, setRestoreJsonText] = useState('');
   const [csvImportModal, setCsvImportModal] = useState(false);
   const [csvText, setCsvText] = useState('');
+
+  const [passModal, setPassModal] = useState(false);
+  const [pass, setPass] = useState('');
+  const [passAgain, setPassAgain] = useState('');
+  const [restorePass, setRestorePass] = useState('');
+  const [busy, setBusy] = useState(false);
 
   // Settings state
   const [currencySheet, setCurrencySheet] = useState(false);
@@ -1117,10 +1125,10 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
   // 10. DATA & BACKUP
   // =========================================================================
   if (screen === 'backup') {
-    const exportJson = async () => {
+    const shareBackup = async (contents: string) => {
       try {
         const uri = `${FileSystem.documentDirectory}finora-backup-${Date.now()}.json`;
-        await FileSystem.writeAsStringAsync(uri, JSON.stringify(root, null, 2));
+        await FileSystem.writeAsStringAsync(uri, contents);
         if (await Sharing.isAvailableAsync()) {
           await Sharing.shareAsync(uri, { mimeType: 'application/json', dialogTitle: 'Export Finora Backup' });
         } else {
@@ -1131,42 +1139,82 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
       }
     };
 
+    const exportJson = () => {
+      if (root.backupSettings.encrypt) return setPassModal(true);
+      shareBackup(JSON.stringify(root, null, 2));
+    };
+
+    const exportEncrypted = async () => {
+      if (busy) return;
+      if (pass.length < MIN_PASSPHRASE) return showToast(`Use at least ${MIN_PASSPHRASE} characters`);
+      if (pass !== passAgain) return showToast('Passphrases do not match');
+      setBusy(true);
+      try {
+        const contents = await encryptBackup(JSON.stringify(root), pass);
+        setPassModal(false);
+        setPass('');
+        setPassAgain('');
+        await shareBackup(contents);
+      } catch {
+        showToast('Could not encrypt backup');
+      }
+      setBusy(false);
+    };
+
+    const restoreJson = async () => {
+      if (busy) return;
+      setBusy(true);
+      let json = restoreJsonText;
+      try {
+        if (isEncryptedBackup(json)) json = await decryptBackup(json, restorePass);
+      } catch {
+        setBusy(false);
+        return showToast('Wrong passphrase or damaged backup');
+      }
+      const ok = await importBackupJson(json);
+      setBusy(false);
+      if (!ok) return showToast('Backup not restored. Your data is unchanged.');
+      setRestoreJsonText('');
+      setRestorePass('');
+      setRestoreJsonModal(false);
+      showToast('Backup restored successfully');
+    };
+
     const handleImportCsv = () => {
-      const lines = csvText
-        .split('\n')
-        .map((l) => l.trim())
-        .filter(Boolean);
-      if (lines.length === 0) return showToast('Paste CSV rows first');
-      const defAcc = profile.accounts.find((a) => !a.archived)?.id || 'acc_bank';
+      const { items, skipped } = readCsv(csvText, todayISO());
+      const fallback = profile.accounts.find((a) => !a.archived) || profile.accounts[0];
+      const byName = (name: string) => profile.accounts.find((a) => a.name.toLowerCase() === name.toLowerCase());
+      const rate = (code: string) => CURRENCIES.find((c) => c.code === code)?.rateToINR;
       const added: Transaction[] = [];
-      lines.forEach((line, idx) => {
-        if (idx === 0 && line.toLowerCase().includes('title')) return;
-        const parts = line.split(',').map((s) => s.trim());
-        const title = parts[0] || 'Imported Item';
-        const amount = parseFloat(parts[1]) || 0;
-        const category = parts[2] || 'Others';
-        const date = parts[3] || new Date().toISOString().slice(0, 10);
-        if (amount > 0) {
-          added.push({
-            id: `tx_csv_${Date.now()}_${idx}`,
-            title,
-            category,
-            type: 'expense',
-            amount,
-            accountId: defAcc,
-            description: 'Imported from CSV',
-            date,
-            time: '12:00',
-            attachmentName: '',
-            labels: ['Imported'],
-          });
-        }
+      let missed = skipped;
+      items.forEach((row, idx) => {
+        const from = byName(row.account);
+        const to = byName(row.toAccount);
+        // A transfer needs both of its accounts; other rows can go to the default one
+        if (row.type === 'transfer' && (!from || !to || from.id === to.id)) return void missed++;
+        const acc = from || fallback;
+        const source = rate(row.currency);
+        const target = rate(curOf(acc.id));
+        added.push({
+          id: `tx_csv_${Date.now()}_${idx}`,
+          title: row.title,
+          category: row.category,
+          type: row.type,
+          amount: source && target ? convert(row.amount, source, target) : row.amount,
+          accountId: acc.id,
+          toAccountId: row.type === 'transfer' ? to!.id : null,
+          description: row.description,
+          date: row.date,
+          time: row.time,
+          attachmentName: '',
+          labels: row.labels,
+        });
       });
       if (added.length === 0) return showToast('No valid rows found (Title,Amount,Category,Date)');
       updateProfile((p) => ({ ...p, transactions: [...added, ...p.transactions] }));
       setCsvText('');
       setCsvImportModal(false);
-      showToast(`Imported ${added.length} transactions`);
+      showToast(`Imported ${added.length} transactions${missed ? `, skipped ${missed}` : ''}`);
     };
 
     return (
@@ -1249,8 +1297,8 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
                   text: 'Reset',
                   style: 'destructive',
                   onPress: async () => {
-                    await clearAllData();
-                    showToast('Data reset to defaults');
+                    const ok = await clearAllData();
+                    showToast(ok ? 'Data reset to defaults' : 'Could not save a recovery copy, so nothing was cleared');
                   },
                 },
               ])
@@ -1262,6 +1310,17 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
           </TouchableOpacity>
         </ScrollView>
 
+        <BottomSheetModal visible={passModal} title="Encrypt Backup" onClose={() => setPassModal(false)}>
+          <Text style={{ fontSize: 12, color: theme.textMuted, marginBottom: 8 }}>
+            You need this passphrase to restore. It can't be recovered if you forget it.
+          </Text>
+          <TextInput value={pass} onChangeText={setPass} secureTextEntry autoCapitalize="none" placeholder="Passphrase" placeholderTextColor={theme.textMuted} style={[styles.input, { backgroundColor: theme.inputBg, color: theme.textPrimary, borderColor: theme.border }]} />
+          <TextInput value={passAgain} onChangeText={setPassAgain} secureTextEntry autoCapitalize="none" placeholder="Repeat passphrase" placeholderTextColor={theme.textMuted} style={[styles.input, { backgroundColor: theme.inputBg, color: theme.textPrimary, borderColor: theme.border }]} />
+          <TouchableOpacity onPress={exportEncrypted} style={[styles.primaryBtn, { backgroundColor: theme.brand }]}>
+            <Text style={styles.primaryBtnText}>{busy ? 'Encrypting…' : 'Encrypt & Export'}</Text>
+          </TouchableOpacity>
+        </BottomSheetModal>
+
         <BottomSheetModal visible={restoreJsonModal} title="Restore JSON Backup" onClose={() => setRestoreJsonModal(false)}>
           <TextInput
             value={restoreJsonText}
@@ -1272,26 +1331,17 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
             placeholderTextColor={theme.textMuted}
             style={[styles.input, { height: 120, textAlignVertical: 'top', backgroundColor: theme.inputBg, color: theme.textPrimary, borderColor: theme.border }]}
           />
-          <TouchableOpacity
-            onPress={() => {
-              const ok = importBackupJson(restoreJsonText);
-              if (ok) {
-                setRestoreJsonText('');
-                setRestoreJsonModal(false);
-                showToast('Backup restored successfully');
-              } else {
-                showToast('Invalid Finora JSON backup');
-              }
-            }}
-            style={[styles.primaryBtn, { backgroundColor: theme.brand }]}
-          >
-            <Text style={styles.primaryBtnText}>Restore Now</Text>
+          {isEncryptedBackup(restoreJsonText) && (
+            <TextInput value={restorePass} onChangeText={setRestorePass} secureTextEntry autoCapitalize="none" placeholder="Backup passphrase" placeholderTextColor={theme.textMuted} style={[styles.input, { backgroundColor: theme.inputBg, color: theme.textPrimary, borderColor: theme.border }]} />
+          )}
+          <TouchableOpacity onPress={restoreJson} style={[styles.primaryBtn, { backgroundColor: theme.brand }]}>
+            <Text style={styles.primaryBtnText}>{busy ? 'Working…' : 'Restore Now'}</Text>
           </TouchableOpacity>
         </BottomSheetModal>
 
         <BottomSheetModal visible={csvImportModal} title="Import CSV" onClose={() => setCsvImportModal(false)}>
           <Text style={{ fontSize: 12, color: theme.textMuted, marginBottom: 8 }}>
-            One transaction per line: Title,Amount,Category,YYYY-MM-DD
+            Paste a Finora CSV export, or lines of Title,Amount,Category,YYYY-MM-DD
           </Text>
           <TextInput
             value={csvText}

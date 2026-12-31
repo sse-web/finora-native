@@ -1,6 +1,7 @@
 import { convert, currentMonthId, monthPrefix, nowTime, todayISO } from '../utils/finance';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, Share, Text, View } from 'react-native';
+import { validateBackup } from '../services/validateBackup';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   ACCOUNT_COLORS,
@@ -220,8 +221,8 @@ interface FinoraContextValue {
   openEditTx: (tx: Transaction) => void;
   openNewTx: (type?: 'expense' | 'income' | 'transfer') => void;
   restoreRecovery: () => Promise<boolean>;
-  clearAllData: () => Promise<void>;
-  importBackupJson: (jsonStr: string) => boolean;
+  clearAllData: () => Promise<boolean>;
+  importBackupJson: (jsonStr: string) => Promise<boolean>;
 }
 
 const rateOf = (code: string) => (CURRENCIES.find((c) => c.code === code) || CURRENCIES[0]).rateToINR;
@@ -612,36 +613,19 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [profile.accounts, updateRoot]
   );
 
-  const restoreRecovery = useCallback(async () => {
-    try {
-      const raw = await AsyncStorage.getItem(RECOVERY_KEY);
-      if (!raw) return false;
-      const parsed = JSON.parse(raw) as Partial<RootState>;
-      if (!parsed.profiles?.length) return false;
-      const next = { ...createDefaultRoot(), ...parsed, currentScreen: 'home' as ScreenName, selectedMonth: currentMonthId() };
-      setRoot(next);
-      persist(next);
-      return true;
-    } catch {
-      return false;
-    }
-  }, [persist]);
+  // Keeps a copy of the current data. Untouched sample data never replaces an earlier copy.
+  const saveRecovery = useCallback(async () => {
+    if (JSON.stringify(root.profiles) === JSON.stringify(createDefaultRoot().profiles)) return;
+    await AsyncStorage.setItem(RECOVERY_KEY, JSON.stringify(root));
+  }, [root]);
 
-  const clearAllData = useCallback(async () => {
-    try {
-      await AsyncStorage.setItem(RECOVERY_KEY, JSON.stringify(root));
-    } catch {}
-    const fresh = createDefaultRoot();
-    setRoot(fresh);
-    persist(fresh);
-  }, [root, persist]);
-
-  const importBackupJson = useCallback(
-    (jsonStr: string) => {
+  // Validates, saves a recovery copy, then replaces. Any failure leaves the current data alone.
+  const replaceWith = useCallback(
+    async (jsonStr: string) => {
       try {
-        const parsed = JSON.parse(jsonStr) as Partial<RootState>;
-        if (!parsed.profiles?.length) return false;
-        const next = { ...createDefaultRoot(), ...parsed, currentScreen: 'home' as ScreenName, selectedMonth: currentMonthId() };
+        const clean = validateBackup<RootState>(JSON.parse(jsonStr), createDefaultRoot());
+        const next: RootState = { ...clean, currentScreen: 'home', selectedMonth: currentMonthId() };
+        await saveRecovery();
         setRoot(next);
         persist(next);
         return true;
@@ -649,8 +633,27 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         return false;
       }
     },
-    [persist]
+    [persist, saveRecovery]
   );
+
+  const restoreRecovery = useCallback(async () => {
+    const raw = await AsyncStorage.getItem(RECOVERY_KEY).catch(() => null);
+    return raw ? replaceWith(raw) : false;
+  }, [replaceWith]);
+
+  const clearAllData = useCallback(async () => {
+    try {
+      await saveRecovery();
+    } catch {
+      return false;
+    }
+    const fresh = createDefaultRoot();
+    setRoot(fresh);
+    persist(fresh);
+    return true;
+  }, [persist, saveRecovery]);
+
+  const importBackupJson = replaceWith;
 
   if (loadState !== 'ready') {
     const button = (label: string, onPress: () => void) => (
