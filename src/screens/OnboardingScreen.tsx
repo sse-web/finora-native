@@ -1,3 +1,4 @@
+import { nowTime, todayISO } from '../utils/finance';
 import React, { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -42,8 +43,7 @@ export const OnboardingScreen: React.FC = () => {
             </View>
             <Text style={styles.brandText}>Finora</Text>
           </View>
-          <Text style={styles.welcomeTitle}>Know what's{'
-'}left today.</Text>
+          <Text style={styles.welcomeTitle}>Know what's{'\n'}left today.</Text>
           <Text style={styles.welcomeSub}>
             Set a budget. Log a purchase. See how much you have left for the day.
           </Text>
@@ -248,8 +248,8 @@ export const OnboardingScreen: React.FC = () => {
                       amount: amt,
                       accountId: paidAcc.id,
                       description: 'First expense',
-                      date: '2026-12-31',
-                      time: '12:45',
+                      date: todayISO(),
+                      time: nowTime(),
                       attachmentName: '',
                       labels: [],
                     },

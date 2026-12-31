@@ -1,3 +1,4 @@
+import { parseAmount } from '../utils/finance';
 import React, { useMemo, useState } from 'react';
 import {
   Alert,
@@ -141,7 +142,7 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
   const accountsBalance = useMemo(() => {
     return profile.accounts
       .filter((a) => !a.archived && a.countInTotal && !a.excluded)
-      .reduce((sum, a) => sum + getAccountStats(a).balance, 0);
+      .reduce((sum, a) => sum + (a.isOwed ? -1 : 1) * getAccountStats(a).balance, 0);
   }, [profile.accounts, getAccountStats]);
 
   const Header = ({ title, right }: { title: string; right?: React.ReactNode }) => (
@@ -212,7 +213,7 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
   // =========================================================================
   if (screen === 'budget') {
     const budget = Math.max(1, profile.monthlyBudget || 25000);
-    const spent = totals.expense;
+    const spent = totals.totalOut;
     const rem = Math.max(0, budget - spent);
     const pct = Math.min(100, Math.round((spent / budget) * 100));
     const safeDaily = Math.round(rem / 15);
@@ -305,7 +306,8 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
           />
           <TouchableOpacity
             onPress={() => {
-              const val = Math.max(100, parseFloat(budgetInput) || 25000);
+              const val = Math.max(100, parseAmount(budgetInput) || 0);
+              if (!(parseAmount(budgetInput) > 0)) return showToast('Enter a valid amount');
               updateProfile((p) => ({ ...p, monthlyBudget: val }));
               setBudgetModal(false);
               showToast('Monthly budget updated');
@@ -467,7 +469,8 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
           <TouchableOpacity
             onPress={() => {
               if (!goalName.trim()) return showToast('Enter a goal name');
-              const tgt = Math.max(100, parseFloat(goalTarget) || 10000);
+              const tgt = Math.max(100, parseAmount(goalTarget) || 10000);
+              if (goalTarget.trim() && !(parseAmount(goalTarget) > 0)) return showToast('Enter a valid amount');
               updateProfile((p) => ({
                 ...p,
                 goals: [
@@ -496,7 +499,7 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
           />
           <TouchableOpacity
             onPress={() => {
-              const amt = parseFloat(contribAmt) || 0;
+              const amt = parseAmount(contribAmt) || 0;
               if (amt <= 0) return showToast('Enter a valid amount');
               updateProfile((p) => ({
                 ...p,
@@ -606,9 +609,10 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
           <TouchableOpacity
             onPress={() => {
               if (!assetName.trim()) return;
+              if (assetVal.trim() && Number.isNaN(parseAmount(assetVal))) return showToast('Enter a valid amount');
               updateProfile((p) => ({
                 ...p,
-                assets: [...p.assets, { id: 'as_' + Date.now(), name: assetName.trim(), value: parseFloat(assetVal) || 0, category: 'Investment' }],
+                assets: [...p.assets, { id: 'as_' + Date.now(), name: assetName.trim(), value: parseAmount(assetVal) || 0, category: 'Investment' }],
               }));
               setAssetName('');
               setAssetVal('');
@@ -648,9 +652,11 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
           <TouchableOpacity
             onPress={() => {
               if (!loanName.trim()) return;
+              if (loanEmi.trim() && Number.isNaN(parseAmount(loanEmi))) return showToast('Enter a valid EMI');
+              if (loanRem.trim() && Number.isNaN(parseAmount(loanRem))) return showToast('Enter a valid amount');
               updateProfile((p) => ({
                 ...p,
-                loans: [...p.loans, { id: 'ln_' + Date.now(), name: loanName.trim(), remaining: parseFloat(loanRem) || 0, emi: parseFloat(loanEmi) || 0 }],
+                loans: [...p.loans, { id: 'ln_' + Date.now(), name: loanName.trim(), remaining: parseAmount(loanRem) || 0, emi: parseAmount(loanEmi) || 0 }],
               }));
               setLoanName('');
               setLoanRem('');
@@ -671,7 +677,7 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
   // 5. SPLIT BILL
   // =========================================================================
   if (screen === 'split') {
-    const base = parseFloat(splitTotal) || 0;
+    const base = parseAmount(splitTotal) || 0;
     const tipPct = parseFloat(splitTip) || 0;
     const people = Math.max(1, parseInt(splitPeople, 10) || 1);
     const grand = base + (base * tipPct) / 100;
@@ -844,10 +850,11 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
           <TouchableOpacity
             onPress={() => {
               if (!lbPerson.trim()) return;
+              if (lbAmt.trim() && Number.isNaN(parseAmount(lbAmt))) return showToast('Enter a valid amount');
               updateProfile((p) => ({
                 ...p,
                 lendBorrow: [
-                  { id: 'lb_' + Date.now(), person: lbPerson.trim(), amount: parseFloat(lbAmt) || 0, kind: lbKind, note: lbNote.trim(), settled: false },
+                  { id: 'lb_' + Date.now(), person: lbPerson.trim(), amount: parseAmount(lbAmt) || 0, kind: lbKind, note: lbNote.trim(), settled: false },
                   ...p.lendBorrow,
                 ],
               }));
@@ -954,6 +961,7 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
           <TouchableOpacity
             onPress={() => {
               if (!recTitle.trim()) return;
+              if (recAmt.trim() && Number.isNaN(parseAmount(recAmt))) return showToast('Enter a valid amount');
               updateProfile((p) => ({
                 ...p,
                 recurring: [
@@ -961,7 +969,7 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
                   {
                     id: 'rec_' + Date.now(),
                     title: recTitle.trim(),
-                    amount: parseFloat(recAmt) || 0,
+                    amount: parseAmount(recAmt) || 0,
                     category: 'Bills',
                     accountId: p.accounts[0]?.id || 'acc_bank',
                     cycle: recCycle.trim() || 'Monthly',
@@ -988,7 +996,7 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
   if (screen === 'converter') {
     const fromMeta = CURRENCIES.find((c) => c.code === convFrom) || CURRENCIES[0];
     const toMeta = CURRENCIES.find((c) => c.code === convTo) || CURRENCIES[1];
-    const numAmt = parseFloat(convAmt) || 0;
+    const numAmt = parseAmount(convAmt) || 0;
     const converted = (numAmt * fromMeta.rateToINR) / toMeta.rateToINR;
 
     return (

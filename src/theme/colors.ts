@@ -121,13 +121,6 @@ export const DEFAULT_INCOME_CATS: CategoryMeta[] = [
   { id: 'Savings', name: 'Savings', icon: 'wallet-outline', bg: '#FEF3C7', text: '#B45309', hex: '#D97706' },
 ];
 
-export const MONTH_OPTIONS = [
-  { id: 'December 2026', prefix: '2026-12', label: 'December 2026', short: 'December' },
-  { id: 'November 2026', prefix: '2026-11', label: 'November 2026', short: 'November' },
-  { id: 'October 2026', prefix: '2026-10', label: 'October 2026', short: 'October' },
-  { id: 'All Time', prefix: '', label: 'All Time', short: 'All Time' },
-];
-
 export const PAYDAY_OPTIONS = [
   { id: '1st', label: 'On the 1st', sub: 'Calendar months' },
   { id: 'set', label: 'On a set date', sub: 'Pick the day, 2nd to 28th' },

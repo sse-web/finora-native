@@ -1,3 +1,4 @@
+import { nowTime, parseAmount, todayISO } from '../utils/finance';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -32,7 +33,7 @@ export const AddTransactionScreen: React.FC = () => {
     updateRoot((prev) => ({ ...prev, addTxDraft: { ...prev.addTxDraft, ...patch } }));
 
   const commitTx = (mode: 'default' | 'another' | 'template' | 'recurring') => {
-    const amt = parseFloat(d.amount);
+    const amt = parseAmount(d.amount);
     if (!amt || amt <= 0) {
       showToast('Enter a valid amount');
       return;
@@ -50,8 +51,8 @@ export const AddTransactionScreen: React.FC = () => {
       accountId: d.accountId,
       toAccountId: d.type === 'transfer' ? d.toAccountId : null,
       description: d.description.trim(),
-      date: d.date || '2026-12-31',
-      time: d.time || '12:45',
+      date: d.date || todayISO(),
+      time: d.time || nowTime(),
       attachmentName: d.attachmentName || '',
       labels: [...(d.labels || [])],
     };

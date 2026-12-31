@@ -1,11 +1,12 @@
+import { currentMonthId, monthPrefix, nowTime, todayISO } from '../utils/finance';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { Alert, Pressable, Share, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   ACCOUNT_COLORS,
   CURRENCIES,
   DEFAULT_EXPENSE_CATS,
   DEFAULT_INCOME_CATS,
-  MONTH_OPTIONS,
 } from '../theme/colors';
 import type {
   Account,
@@ -20,6 +21,7 @@ import type {
 
 const STORAGE_KEY = '@finora_native_v1';
 const RECOVERY_KEY = '@finora_native_recovery_v1';
+const DAMAGED_KEY = '@finora_native_damaged_v1';
 
 export function createProfileData(name: string, currencyCode = 'INR', withSample = true): ProfileData {
   const now = Date.now();
@@ -131,7 +133,7 @@ export function createDefaultRoot(): RootState {
     hideBalance: false,
     activeProfileId: main.id,
     profiles: [main],
-    selectedMonth: 'December 2026',
+    selectedMonth: currentMonthId(),
     accountViewMode: 'carousel',
     selectedAccountId: 'acc-bank',
     editingAccountId: null,
@@ -141,8 +143,8 @@ export function createDefaultRoot(): RootState {
       name: '',
       amount: '',
       description: '',
-      date: '2026-12-31',
-      time: '12:42',
+      date: todayISO(),
+      time: nowTime(),
       accountId: 'acc-bank',
       toAccountId: 'acc-cash',
       category: 'Food',
@@ -222,17 +224,50 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [root, setRoot] = useState<RootState>(() => createDefaultRoot());
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
-  useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY)
-      .then((raw) => {
-        if (!raw) return;
+  // Screens (and therefore saves) stay blocked until saved data has loaded safely
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [damagedRaw, setDamagedRaw] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoadState('loading');
+    let raw: string | null = null;
+    try {
+      raw = await AsyncStorage.getItem(STORAGE_KEY);
+      if (raw !== null) {
         const parsed = JSON.parse(raw) as Partial<RootState>;
-        if (parsed.profiles && parsed.profiles.length > 0) {
-          setRoot({ ...createDefaultRoot(), ...parsed });
-        }
-      })
-      .catch(() => {});
+        if (!parsed.profiles?.length) throw new Error('No profiles in saved data');
+        setRoot({ ...createDefaultRoot(), ...parsed, selectedMonth: currentMonthId() });
+      }
+      setLoadState('ready');
+    } catch {
+      setDamagedRaw(raw);
+      setLoadState('error');
+    }
   }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const startFresh = () =>
+    Alert.alert('Start fresh?', 'A copy of the unreadable data is kept on this device.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Start fresh',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await AsyncStorage.setItem(DAMAGED_KEY, damagedRaw ?? '');
+            const fresh = createDefaultRoot();
+            await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
+            setRoot(fresh);
+            setLoadState('ready');
+          } catch {
+            Alert.alert('Could not save', 'Your data was left as it was.');
+          }
+        },
+      },
+    ]);
 
   const persist = useCallback((next: RootState) => {
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
@@ -359,9 +394,9 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   const getFilteredTx = useCallback(() => {
-    const mo = MONTH_OPTIONS.find((m) => m.id === root.selectedMonth) || MONTH_OPTIONS[0];
-    if (!mo.prefix) return profile.transactions;
-    return profile.transactions.filter((tx) => (tx.date || '').startsWith(mo.prefix));
+    const prefix = monthPrefix(root.selectedMonth);
+    if (!prefix) return profile.transactions;
+    return profile.transactions.filter((tx) => (tx.date || '').startsWith(prefix));
   }, [profile.transactions, root.selectedMonth]);
 
   const getTotals = useCallback((): TotalsSummary => {
@@ -470,8 +505,8 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         name: '',
         amount: '',
         description: '',
-        date: '2026-12-31',
-        time: '12:42',
+        date: todayISO(),
+        time: nowTime(),
         accountId: defAcc.id,
         toAccountId: secondAcc.id,
         category: type === 'income' ? 'Salary' : 'Food',
@@ -499,7 +534,7 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           name: tx.title,
           amount: String(tx.amount),
           description: tx.description || '',
-          date: tx.date || '2026-12-31',
+          date: tx.date || todayISO(),
           time: tx.time || '12:45',
           accountId: tx.accountId,
           toAccountId: tx.toAccountId || secondAcc.id,
@@ -519,7 +554,7 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (!raw) return false;
       const parsed = JSON.parse(raw) as Partial<RootState>;
       if (!parsed.profiles?.length) return false;
-      const next = { ...createDefaultRoot(), ...parsed, currentScreen: 'home' as ScreenName };
+      const next = { ...createDefaultRoot(), ...parsed, currentScreen: 'home' as ScreenName, selectedMonth: currentMonthId() };
       setRoot(next);
       persist(next);
       return true;
@@ -542,7 +577,7 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       try {
         const parsed = JSON.parse(jsonStr) as Partial<RootState>;
         if (!parsed.profiles?.length) return false;
-        const next = { ...createDefaultRoot(), ...parsed, currentScreen: 'home' as ScreenName };
+        const next = { ...createDefaultRoot(), ...parsed, currentScreen: 'home' as ScreenName, selectedMonth: currentMonthId() };
         setRoot(next);
         persist(next);
         return true;
@@ -552,6 +587,24 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     },
     [persist]
   );
+
+  if (loadState !== 'ready') {
+    const button = (label: string, onPress: () => void) => (
+      <Pressable onPress={onPress} style={{ padding: 14 }}>
+        <Text style={{ color: '#0F7653', fontWeight: '700' }}>{label}</Text>
+      </Pressable>
+    );
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: '#F8FAF9' }}>
+        <Text style={{ color: '#0F172A', textAlign: 'center' }}>
+          {loadState === 'loading' ? 'Loading…' : "Your saved data couldn't be loaded. Nothing has been overwritten."}
+        </Text>
+        {loadState === 'error' && button('Try again', load)}
+        {loadState === 'error' && damagedRaw !== null && button('Export saved data', () => { Share.share({ message: damagedRaw }); })}
+        {loadState === 'error' && damagedRaw !== null && button('Start fresh', startFresh)}
+      </View>
+    );
+  }
 
   return (
     <FinoraContext.Provider

@@ -1,3 +1,4 @@
+import { parseAmount } from '../utils/finance';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -136,6 +137,8 @@ export const AccountsScreen: React.FC<{ onSelectTx: (tx: Transaction) => void }>
         <Pressable
           onPress={() => {
             if (!formName.trim()) { showToast('Enter account name'); return; }
+            const openingBal = formBal.trim() ? parseAmount(formBal) : 0;
+            if (Number.isNaN(openingBal)) { showToast('Enter a valid balance'); return; }
             const payload: Account = {
               id: root.editingAccountId || 'acc-' + Date.now(),
               name: formName.trim(),
@@ -144,7 +147,7 @@ export const AccountsScreen: React.FC<{ onSelectTx: (tx: Transaction) => void }>
               parentId: formParent,
               holder: formHolder.trim() || profile.name,
               number: formNum.trim() || '0000',
-              initialBalance: parseFloat(formBal) || 0,
+              initialBalance: openingBal,
               isOwed: formOwed,
               isDefault: formDef,
               countInTotal: formCount,
@@ -292,7 +295,7 @@ export const AccountsScreen: React.FC<{ onSelectTx: (tx: Transaction) => void }>
           <TextInput value={emiMonths} onChangeText={setEmiMonths} keyboardType="numeric" placeholder="Months" placeholderTextColor={theme.textMuted} style={[styles.input, { backgroundColor: theme.surfaceMuted, borderColor: theme.border, color: theme.textPrimary, marginTop: 10 }]} />
           <Pressable
             onPress={() => {
-              const tot = parseFloat(emiTotal) || 0;
+              const tot = parseAmount(emiTotal) || 0;
               const mo = parseInt(emiMonths, 10) || 6;
               if (!emiTitle.trim() || tot <= 0) return;
               updateProfile((p) => ({

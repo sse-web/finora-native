@@ -1,3 +1,4 @@
+import { getMonthOptions } from '../utils/finance';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,7 +8,6 @@ import { useTheme } from '../context/ThemeContext';
 import { useFinora } from '../context/FinoraContext';
 import { BarOrLineChartSvg } from '../components/SvgCharts';
 import { BottomSheetModal } from '../components/BottomSheetModal';
-import { MONTH_OPTIONS } from '../theme/colors';
 
 export const ReportsScreen: React.FC = () => {
   const { theme } = useTheme();
@@ -23,8 +23,7 @@ export const ReportsScreen: React.FC = () => {
   const exportCsv = async () => {
     try {
       const rows = [['Date', 'Title', 'Category', 'Type', 'Amount'], ...getFilteredTx().map((t) => [t.date, t.title, t.category, t.type, String(t.amount)])];
-      const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('
-');
+      const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
       const uri = `${FileSystem.cacheDirectory || ''}finora_statement.csv`;
       await FileSystem.writeAsStringAsync(uri, csv);
       if (await Sharing.isAvailableAsync()) {
@@ -123,7 +122,7 @@ export const ReportsScreen: React.FC = () => {
       ))}
 
       <BottomSheetModal visible={monthModal} title="Select Period" onClose={() => setMonthModal(false)}>
-        {MONTH_OPTIONS.map((m) => (
+        {getMonthOptions(profile.transactions).map((m) => (
           <Pressable key={m.id} onPress={() => { updateRoot((p) => ({ ...p, selectedMonth: m.id })); setMonthModal(false); }} style={[styles.sheetOpt, { backgroundColor: root.selectedMonth === m.id ? theme.brandSoft : theme.surfaceMuted }]}>
             <Text style={{ fontWeight: '700', color: theme.textPrimary }}>{m.label}</Text>
           </Pressable>

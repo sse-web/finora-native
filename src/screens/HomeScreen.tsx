@@ -1,3 +1,4 @@
+import { getMonthOptions, nowTime, parseAmount, todayISO } from '../utils/finance';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -6,7 +7,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useFinora } from '../context/FinoraContext';
 import { TxRow } from '../components/TxRow';
 import { BottomSheetModal } from '../components/BottomSheetModal';
-import { CURRENCIES, MONTH_OPTIONS } from '../theme/colors';
+import { CURRENCIES } from '../theme/colors';
 import type { Transaction } from '../types';
 
 interface HomeScreenProps {
@@ -283,8 +284,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenProfile, onSelectT
                           amount: tpl.amount,
                           accountId: tpl.accountId,
                           description: 'From template',
-                          date: '2026-12-31',
-                          time: '12:50',
+                          date: todayISO(),
+                          time: nowTime(),
                           attachmentName: '',
                           labels: [],
                         },
@@ -326,7 +327,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenProfile, onSelectT
 
       {/* Period Picker Sheet */}
       <BottomSheetModal visible={monthModal} title="Select Period" onClose={() => setMonthModal(false)}>
-        {MONTH_OPTIONS.map((m) => (
+        {getMonthOptions(profile.transactions).map((m) => (
           <Pressable
             key={m.id}
             onPress={() => {
@@ -379,7 +380,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenProfile, onSelectT
         />
         <Pressable
           onPress={() => {
-            const amt = parseFloat(tplAmt) || 0;
+            const amt = parseAmount(tplAmt) || 0;
             if (!tplTitle.trim() || amt <= 0) return;
             updateProfile((p) => ({
               ...p,

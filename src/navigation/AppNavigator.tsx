@@ -11,7 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
-import { useFinora } from '../context/FinoraContext';
+import { useFinora, createProfileData } from '../context/FinoraContext';
 import { OnboardingScreen } from '../screens/OnboardingScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { AddTransactionScreen } from '../screens/AddTransactionScreen';
@@ -76,19 +76,12 @@ export const AppNavigator: React.FC = () => {
   const handleCreateProfile = () => {
     const trimmed = newProfileName.trim();
     if (!trimmed) return showToast('Enter a profile name');
-    const newId = 'prof_' + Date.now();
+    const fresh = createProfileData(trimmed, profile.currencyCode, false);
     updateRoot((r) => ({
       ...r,
-      activeProfileId: newId,
-      profiles: [
-        ...r.profiles,
-        {
-          ...profile,
-          id: newId,
-          name: trimmed,
-          transactions: [],
-        },
-      ],
+      activeProfileId: fresh.id,
+      selectedAccountId: fresh.accounts[0].id,
+      profiles: [...r.profiles, fresh],
     }));
     setNewProfileName('');
     setAddingProfile(false);
