@@ -1,0 +1,384 @@
+<activity-alias android:name=".Icon_classic" android:targetActivity=".MainActivity"
+    android:enabled="true" android:exported="true"
+    android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_ocean" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_ocean" android:roundIcon="@mipmap/ic_launcher_ocean_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_forest" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_forest" android:roundIcon="@mipmap/ic_launcher_forest_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_berry" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_berry" android:roundIcon="@mipmap/ic_launcher_berry_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_grape" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_grape" android:roundIcon="@mipmap/ic_launcher_grape_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_sunset" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_sunset" android:roundIcon="@mipmap/ic_launcher_sunset_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_graphite" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_graphite" android:roundIcon="@mipmap/ic_launcher_graphite_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_teal" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_teal" android:roundIcon="@mipmap/ic_launcher_teal_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_night" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_night" android:roundIcon="@mipmap/ic_launcher_night_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_sapphire" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_sapphire" android:roundIcon="@mipmap/ic_launcher_sapphire_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_emerald" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_emerald" android:roundIcon="@mipmap/ic_launcher_emerald_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_amethyst" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_amethyst" android:roundIcon="@mipmap/ic_launcher_amethyst_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_ruby" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_ruby" android:roundIcon="@mipmap/ic_launcher_ruby_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_onyx" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_onyx" android:roundIcon="@mipmap/ic_launcher_onyx_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_gold" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_gold" android:roundIcon="@mipmap/ic_launcher_gold_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_silver" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_silver" android:roundIcon="@mipmap/ic_launcher_silver_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_copper" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_copper" android:roundIcon="@mipmap/ic_launcher_copper_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_blossom" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_blossom" android:roundIcon="@mipmap/ic_launcher_blossom_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_mint" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_mint" android:roundIcon="@mipmap/ic_launcher_mint_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_lilac" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_lilac" android:roundIcon="@mipmap/ic_launcher_lilac_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_rainbow" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_rainbow" android:roundIcon="@mipmap/ic_launcher_rainbow_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_transgender" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_transgender" android:roundIcon="@mipmap/ic_launcher_transgender_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_bisexual" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_bisexual" android:roundIcon="@mipmap/ic_launcher_bisexual_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_pansexual" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_pansexual" android:roundIcon="@mipmap/ic_launcher_pansexual_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_lesbian" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_lesbian" android:roundIcon="@mipmap/ic_launcher_lesbian_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_non_binary" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_non_binary" android:roundIcon="@mipmap/ic_launcher_non_binary_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_desert" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_desert" android:roundIcon="@mipmap/ic_launcher_desert_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_aurora" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_aurora" android:roundIcon="@mipmap/ic_launcher_aurora_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_autumn" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_autumn" android:roundIcon="@mipmap/ic_launcher_autumn_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_diwali" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_diwali" android:roundIcon="@mipmap/ic_launcher_diwali_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_holi" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_holi" android:roundIcon="@mipmap/ic_launcher_holi_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_eid" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_eid" android:roundIcon="@mipmap/ic_launcher_eid_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_christmas" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_christmas" android:roundIcon="@mipmap/ic_launcher_christmas_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_halloween" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_halloween" android:roundIcon="@mipmap/ic_launcher_halloween_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_glass" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_glass" android:roundIcon="@mipmap/ic_launcher_glass_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_neon" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_neon" android:roundIcon="@mipmap/ic_launcher_neon_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_sticker" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_sticker" android:roundIcon="@mipmap/ic_launcher_sticker_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_chrome" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_chrome" android:roundIcon="@mipmap/ic_launcher_chrome_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_clay" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_clay" android:roundIcon="@mipmap/ic_launcher_clay_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_frosted" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_frosted" android:roundIcon="@mipmap/ic_launcher_frosted_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_coffee" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_coffee" android:roundIcon="@mipmap/ic_launcher_coffee_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_matcha" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_matcha" android:roundIcon="@mipmap/ic_launcher_matcha_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_galaxy" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_galaxy" android:roundIcon="@mipmap/ic_launcher_galaxy_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_marigold" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_marigold" android:roundIcon="@mipmap/ic_launcher_marigold_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_monsoon" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_monsoon" android:roundIcon="@mipmap/ic_launcher_monsoon_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_cyber" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_cyber" android:roundIcon="@mipmap/ic_launcher_cyber_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_retro" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_retro" android:roundIcon="@mipmap/ic_launcher_retro_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
+<activity-alias android:name=".Icon_mono" android:targetActivity=".MainActivity"
+    android:enabled="false" android:exported="true"
+    android:icon="@mipmap/ic_launcher_mono" android:roundIcon="@mipmap/ic_launcher_mono_round">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter>
+</activity-alias>
