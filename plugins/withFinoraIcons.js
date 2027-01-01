@@ -31,6 +31,29 @@ function copyDirRecursive(src, dest) {
   }
 }
 
+function removeConflictingWebpIcons(resDir) {
+  if (!fs.existsSync(resDir)) return;
+  for (const entry of fs.readdirSync(resDir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !entry.name.startsWith('mipmap-')) continue;
+    const mipmapDir = path.join(resDir, entry.name);
+    for (const file of fs.readdirSync(mipmapDir)) {
+      if (file.startsWith('ic_launcher') && file.endsWith('.webp')) {
+        fs.unlinkSync(path.join(mipmapDir, file));
+      }
+    }
+  }
+}
+
+function deduplicateLauncherBackgroundColor(resDir) {
+  const colorsPath = path.join(resDir, 'values', 'colors.xml');
+  if (!fs.existsSync(colorsPath)) return;
+  const raw = fs.readFileSync(colorsPath, 'utf8');
+  const cleaned = raw.replace(/\s*<color name="ic_launcher_background">[^<]*<\/color>\s*/g, '\n');
+  if (cleaned !== raw) {
+    fs.writeFileSync(colorsPath, cleaned, 'utf8');
+  }
+}
+
 function buildKotlinModule(packageName) {
   const aliasList = ICON_VARIANTS.map((v) => `".Icon_${v}"`).join(', ');
   return `package ${packageName}
@@ -100,7 +123,7 @@ class FinoraIconSwitcherPackage : ReactPackage {
 const withFinoraIcons = (config) => {
   const pkgName = config.android?.package || 'sse.world.finora';
 
-  // 1. Copy all res/ mipmaps + write Kotlin native icon switcher module
+  // 1. Clean Expo's generated .webp launcher icons, copy Finora PNG res/, & write Kotlin switcher
   config = withDangerousMod(config, [
     'android',
     async (modConfig) => {
@@ -109,6 +132,9 @@ const withFinoraIcons = (config) => {
 
       const srcRes = path.join(projectRoot, 'assets', 'finora-icons', 'android', 'app', 'src', 'main', 'res');
       const dstRes = path.join(androidRoot, 'app', 'src', 'main', 'res');
+
+      removeConflictingWebpIcons(dstRes);
+      deduplicateLauncherBackgroundColor(dstRes);
       copyDirRecursive(srcRes, dstRes);
 
       const javaDir = path.join(androidRoot, 'app', 'src', 'main', 'java', ...pkgName.split('.'));
