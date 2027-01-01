@@ -1,8 +1,7 @@
 import { PaydayPicker } from '../components/PaydayPicker';
 import { confirmDevice, hasDeviceLock } from '../services/deviceAuth';
-import { nowTime, paydayId, paydayLabel } from '../utils/finance';
-import { convert, parseAmount, todayISO } from '../utils/finance';
-import React, { useMemo, useState } from 'react';
+import { convert, nowTime, parseAmount, paydayId, paydayLabel, todayISO } from '../utils/finance';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Image,
@@ -26,7 +25,7 @@ import { CURRENCIES } from '../theme/colors';
 import { BottomSheetModal } from '../components/BottomSheetModal';
 import { DonutSvg } from '../components/SvgCharts';
 import { decryptBackup, encryptBackup, isEncryptedBackup, MIN_PASSPHRASE } from '../services/backupCrypto';
-import { CSV_HEADER, readCsv } from '../services/csv';
+import { readCsv } from '../services/csv';
 import { checkForUpdates } from '../services/updater';
 import type { HomeWidgetsConfig, ScreenName, Transaction } from '../types';
 
@@ -121,6 +120,10 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
   const [convAmt, setConvAmt] = useState('1000');
   const [convFrom, setConvFrom] = useState(profile.currencyCode || 'INR');
   const [convTo, setConvTo] = useState(profile.currencyCode === 'USD' ? 'INR' : 'USD');
+  useEffect(() => {
+    setConvFrom(profile.currencyCode || 'INR');
+    setConvTo(profile.currencyCode === 'USD' ? 'INR' : 'USD');
+  }, [profile.currencyCode]);
   const [convPickerSide, setConvPickerSide] = useState<'from' | 'to' | null>(null);
 
   // Backup state
@@ -686,8 +689,10 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
   // =========================================================================
   if (screen === 'split') {
     const base = parseAmount(splitTotal) || 0;
-    const tipPct = parseFloat(splitTip) || 0;
+    const tip = splitTip.trim() ? parseAmount(splitTip) : 0;
+    const tipPct = tip >= 0 ? tip : 0;
     const people = Math.max(1, parseInt(splitPeople, 10) || 1);
+    const splitValid = base > 0 && tip >= 0 && /^\s*[1-9]\d*\s*$/.test(splitPeople);
     const grand = base + (base * tipPct) / 100;
     const perPerson = grand / people;
 
@@ -726,7 +731,8 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
           />
           <TouchableOpacity
             onPress={() => {
-              const defAcc = profile.accounts.find((a) => !a.archived)?.id || 'acc_bank';
+              if (!splitValid || !(perPerson > 0)) return showToast('Enter a valid bill, tip and number of people');
+              const defAcc = profile.accounts.find((a) => !a.archived)?.id || profile.accounts[0]?.id || 'acc-bank';
               updateProfile((p) => ({
                 ...p,
                 transactions: [
@@ -964,7 +970,7 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
                     title: recTitle.trim(),
                     amount: parseAmount(recAmt) || 0,
                     category: 'Bills',
-                    accountId: p.accounts.find((a) => !a.archived)?.id || 'acc_bank',
+                    accountId: p.accounts.find((a) => !a.archived)?.id || profile.accounts[0]?.id || 'acc-bank',
                     cycle: recCycle.trim() || 'Monthly',
                   },
                 ],
@@ -1178,7 +1184,7 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
     const handleImportCsv = () => {
       const { items, skipped } = readCsv(csvText, todayISO());
       const fallback = profile.accounts.find((a) => !a.archived) || profile.accounts[0];
-      const byName = (name: string) => profile.accounts.find((a) => a.name.toLowerCase() === name.toLowerCase());
+      const byName = (name: string) => profile.accounts.find((a) => !a.archived && a.name.toLowerCase() === name.toLowerCase());
       const rate = (code: string) => CURRENCIES.find((c) => c.code === code)?.rateToINR;
       const added: Transaction[] = [];
       let missed = skipped;
@@ -1309,7 +1315,7 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
           </TouchableOpacity>
         </ScrollView>
 
-        <BottomSheetModal visible={passModal} title="Encrypt Backup" onClose={() => setPassModal(false)}>
+        <BottomSheetModal visible={passModal} title="Encrypt Backup" onClose={() => { setPassModal(false); setPass(''); setPassAgain(''); }}>
           <Text style={{ fontSize: 12, color: theme.textMuted, marginBottom: 8 }}>
             You need this passphrase to restore. It can't be recovered if you forget it.
           </Text>
@@ -1320,7 +1326,7 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
           </TouchableOpacity>
         </BottomSheetModal>
 
-        <BottomSheetModal visible={restoreJsonModal} title="Restore JSON Backup" onClose={() => setRestoreJsonModal(false)}>
+        <BottomSheetModal visible={restoreJsonModal} title="Restore JSON Backup" onClose={() => { setRestoreJsonModal(false); setRestorePass(''); }}>
           <TextInput
             value={restoreJsonText}
             onChangeText={setRestoreJsonText}

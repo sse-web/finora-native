@@ -1,5 +1,4 @@
-import { byNewest, todayISO } from '../utils/finance';
-import { parseAmount } from '../utils/finance';
+import { byNewest, convert, parseAmount, todayISO } from '../utils/finance';
 import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -159,17 +158,45 @@ export const AccountsScreen: React.FC<{ onSelectTx: (tx: Transaction) => void }>
               archived: false,
               instalments: editingAcc?.instalments || [],
             };
-            updateProfile((p) => {
-              const base = formDef ? p.accounts.map((a) => ({ ...a, isDefault: false })) : p.accounts;
-              return {
-                ...p,
-                accounts: root.editingAccountId
-                  ? base.map((a) => (a.id === root.editingAccountId ? payload : a))
-                  : [...base, payload],
-              };
-            });
-            navigate('accounts');
-            showToast(root.editingAccountId ? 'Account updated' : 'Account created');
+            // mode 'convert' changes this account's amounts; 'relabel' keeps the numbers
+            const save = (mode: 'relabel' | 'convert') => {
+              const rate = (code: string) => (CURRENCIES.find((c) => c.code === code) || CURRENCIES[0]).rateToINR;
+              const id = payload.id;
+              const from = curOf(id);
+              const cv = (n: number) => (mode === 'convert' ? convert(n, rate(from), rate(formCur)) : n);
+              updateProfile((p) => {
+                const base = formDef ? p.accounts.map((a) => ({ ...a, isDefault: false })) : p.accounts;
+                // a balance retyped in this edit is taken as already being in the new currency
+                const next: Account = {
+                  ...payload,
+                  initialBalance: editingAcc && openingBal === editingAcc.initialBalance ? cv(openingBal) : openingBal,
+                  instalments: payload.instalments.map((i) => ({ ...i, total: cv(i.total) })),
+                };
+                const own = <X extends { accountId: string; amount: number }>(x: X): X => (x.accountId === id ? { ...x, amount: cv(x.amount) } : x);
+                return {
+                  ...p,
+                  accounts: root.editingAccountId ? base.map((a) => (a.id === id ? next : a)) : [...base, next],
+                  transactions: p.transactions.map(own),
+                  templates: p.templates.map(own),
+                  recurring: p.recurring.map(own),
+                };
+              });
+              navigate('accounts');
+              showToast(root.editingAccountId ? 'Account updated' : 'Account created');
+            };
+
+            const id = root.editingAccountId;
+            const hasHistory = !!id && profile.transactions.some((t) => t.accountId === id || t.toAccountId === id);
+            if (!id || !hasHistory || curOf(id) === formCur) return save('relabel');
+            Alert.alert(
+              'Change account currency?',
+              `This account has transactions in ${curOf(id)}. Relabel keeps the same numbers as ${formCur}. Convert changes them using the app's fixed rates.`,
+              [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Relabel', onPress: () => save('relabel') },
+                { text: 'Convert', onPress: () => save('convert') },
+              ]
+            );
           }}
           style={[styles.primaryBtn, { backgroundColor: theme.brand }]}
         >

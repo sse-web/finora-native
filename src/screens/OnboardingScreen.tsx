@@ -1,6 +1,5 @@
 import { PaydayPicker } from '../components/PaydayPicker';
-import { paydayId, paydayLabel } from '../utils/finance';
-import { nowTime, todayISO } from '../utils/finance';
+import { nowTime, paydayId, paydayLabel, todayISO } from '../utils/finance';
 import React, { useEffect, useState } from 'react';
 import { BackHandler, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -201,7 +200,7 @@ export const OnboardingScreen: React.FC = () => {
       {step === 4 && (
         <View style={{ gap: 14 }}>
           <Text style={[styles.stepTitle, { color: theme.textPrimary }]}>Log your first expense</Text>
-          <Text style={[styles.bigAmount, { color: theme.brand }]}>{CURRENCIES.find((c) => c.code === curOf(paidAcc.id))?.symbol}{numpad}</Text>
+          <Text style={[styles.bigAmount, { color: theme.brand }]}>{CURRENCIES.find((c) => c.code === curOf(paidAcc.id))?.symbol || currency.symbol}{numpad}</Text>
 
           <Pressable onPress={() => setPaidSheet(true)} style={[styles.pickerRow, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

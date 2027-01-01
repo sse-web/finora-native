@@ -32,6 +32,12 @@ export function validateBackup<T extends Obj>(raw: unknown, defaults: T): T {
     if (!isObj(p) || typeof p.id !== 'string' || typeof p.name !== 'string') return fail();
     const accounts = list(p.accounts, ['name', 'type', 'holder', 'number', 'colorId', 'icon'], ['initialBalance']).map((a) => ({
       ...a,
+      shapeId: a.shapeId ?? 'squircle',
+      isOwed: a.isOwed ?? false,
+      isDefault: a.isDefault ?? false,
+      countInTotal: a.countInTotal ?? true,
+      excluded: a.excluded ?? false,
+      archived: a.archived ?? false,
       instalments: list(a.instalments, ['title'], ['total', 'months', 'paidMonths']),
     }));
     if (!accounts.length) fail();
@@ -58,12 +64,15 @@ export function validateBackup<T extends Obj>(raw: unknown, defaults: T): T {
     };
   });
   const d = defaults as Obj;
+  const active = profiles.find((p) => p.id === raw.activeProfileId) ?? profiles[0];
+  const accounts = active.accounts as Obj[];
   const merged = (k: string) => ({ ...d[k], ...(isObj(raw[k]) ? raw[k] : {}) });
   return {
     ...d,
     ...raw,
     profiles,
-    activeProfileId: profiles.some((p) => p.id === raw.activeProfileId) ? raw.activeProfileId : profiles[0].id,
+    activeProfileId: active.id,
+    selectedAccountId: accounts.some((a) => a.id === raw.selectedAccountId) ? raw.selectedAccountId : accounts[0].id,
     homeWidgets: merged('homeWidgets'),
     prefs: merged('prefs'),
     backupSettings: merged('backupSettings'),

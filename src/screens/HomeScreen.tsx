@@ -189,12 +189,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenProfile, onSelectT
                 <Text style={{ fontSize: 10, fontWeight: '700', color: theme.brand }}>{totals.activeDays.size}/{totals.monthDays} d</Text>
               </View>
               <View style={styles.heatGrid}>
-                {Array.from({ length: 28 }).map((_, idx) => (
+                {Array.from({ length: totals.monthDays }).map((_, idx) => (
                   <View
                     key={idx}
                     style={[
                       styles.heatDot,
-                      { backgroundColor: totals.activeDays.has(idx + totals.monthDays - 27) ? theme.brand : theme.surfaceMuted },
+                      { backgroundColor: totals.activeDays.has(idx + 1) ? theme.brand : theme.surfaceMuted },
                     ]}
                   />
                 ))}

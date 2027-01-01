@@ -1,4 +1,5 @@
 import { convert, currentMonthId, monthPrefix, byNewest, chartSeries, payCycle, periodDays, nowTime, todayISO } from '../utils/finance';
+import { useTheme } from './ThemeContext';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, Share, Text, View } from 'react-native';
 import { validateBackup } from '../services/validateBackup';
@@ -60,6 +61,11 @@ export function createProfileData(name: string, currencyCode = 'INR', withSample
     };
   }
 
+  // Sample dates follow today: this month (never before the 1st) and last month
+  const [year, month, dayOfMonth] = todayISO().split('-').map(Number);
+  const thisMonth = (back: number) => todayISO(new Date(year, month - 1, Math.max(1, dayOfMonth - back)));
+  const lastMonth = (d: number) => todayISO(new Date(year, month - 2, Math.min(d, new Date(year, month - 1, 0).getDate())));
+
   return {
     id: 'prof-main',
     name: name || 'Ayesha Khan',
@@ -85,18 +91,18 @@ export function createProfileData(name: string, currencyCode = 'INR', withSample
       },
     ],
     transactions: [
-      { id: 'tx-1', title: 'Starbucks Coffee', category: 'Food', type: 'expense', amount: 380, accountId: 'acc-bank', description: 'Iced latte', date: '2026-12-31', time: '10:24', attachmentName: 'starbucks_receipt.jpg', labels: ['Personal'] },
-      { id: 'tx-2', title: 'Uber Ride', category: 'Transport', type: 'expense', amount: 245, accountId: 'acc-bank', description: 'City commute', date: '2026-12-31', time: '09:15', attachmentName: '', labels: ['Work'] },
-      { id: 'tx-3', title: 'Monthly Salary', category: 'Salary', type: 'income', amount: 65000, accountId: 'acc-bank', description: 'December payroll', date: '2026-12-30', time: '08:30', attachmentName: '', labels: ['Work'] },
-      { id: 'tx-4', title: 'Fresh Mart Groceries', category: 'Groceries', type: 'expense', amount: 2840, accountId: 'acc-bank', description: 'Weekly essentials', date: '2026-12-30', time: '18:45', attachmentName: 'grocery_bill.pdf', labels: ['Family'] },
-      { id: 'tx-5', title: 'Netflix Subscription', category: 'Entertainment', type: 'expense', amount: 649, accountId: 'acc-cc', description: 'Standard plan', date: '2026-12-29', time: '20:15', attachmentName: '', labels: ['Personal'] },
-      { id: 'tx-6', title: 'Street Snacks', category: 'Food', type: 'expense', amount: 180, accountId: 'acc-cash', description: 'Evening tea', date: '2026-12-29', time: '17:30', attachmentName: '', labels: [] },
-      { id: 'tx-7', title: 'Apollo Pharmacy', category: 'Health', type: 'expense', amount: 920, accountId: 'acc-cc', description: 'Vitamins', date: '2026-12-24', time: '14:20', attachmentName: 'pharmacy_slip.png', labels: ['Family'] },
-      { id: 'tx-8', title: 'Electricity Bill', category: 'Utilities', type: 'expense', amount: 2150, accountId: 'acc-bank', description: 'December power bill', date: '2026-12-18', time: '11:10', attachmentName: '', labels: ['Family'] },
-      { id: 'tx-9', title: 'Winter Jacket', category: 'Shopping', type: 'expense', amount: 3499, accountId: 'acc-cc', description: 'Mall purchase', date: '2026-12-12', time: '16:40', attachmentName: '', labels: ['Personal'] },
-      { id: 'tx-10', title: 'November Salary', category: 'Salary', type: 'income', amount: 65000, accountId: 'acc-bank', description: 'November payroll', date: '2026-11-30', time: '09:00', attachmentName: '', labels: ['Work'] },
-      { id: 'tx-11', title: 'Diwali Gifts & Sweets', category: 'Shopping', type: 'expense', amount: 4800, accountId: 'acc-cc', description: 'Family gifts', date: '2026-11-18', time: '19:20', attachmentName: '', labels: ['Family'] },
-      { id: 'tx-12', title: 'Train Tickets', category: 'Travel', type: 'expense', amount: 1850, accountId: 'acc-bank', description: 'Weekend trip', date: '2026-11-10', time: '07:45', attachmentName: '', labels: ['Travel'] },
+      { id: 'tx-1', title: 'Starbucks Coffee', category: 'Food', type: 'expense', amount: 380, accountId: 'acc-bank', description: 'Iced latte', date: thisMonth(0), time: '10:24', attachmentName: 'starbucks_receipt.jpg', labels: ['Personal'] },
+      { id: 'tx-2', title: 'Uber Ride', category: 'Transport', type: 'expense', amount: 245, accountId: 'acc-bank', description: 'City commute', date: thisMonth(0), time: '09:15', attachmentName: '', labels: ['Work'] },
+      { id: 'tx-3', title: 'Monthly Salary', category: 'Salary', type: 'income', amount: 65000, accountId: 'acc-bank', description: 'Monthly payroll', date: thisMonth(1), time: '08:30', attachmentName: '', labels: ['Work'] },
+      { id: 'tx-4', title: 'Fresh Mart Groceries', category: 'Groceries', type: 'expense', amount: 2840, accountId: 'acc-bank', description: 'Weekly essentials', date: thisMonth(1), time: '18:45', attachmentName: 'grocery_bill.pdf', labels: ['Family'] },
+      { id: 'tx-5', title: 'Netflix Subscription', category: 'Entertainment', type: 'expense', amount: 649, accountId: 'acc-cc', description: 'Standard plan', date: thisMonth(2), time: '20:15', attachmentName: '', labels: ['Personal'] },
+      { id: 'tx-6', title: 'Street Snacks', category: 'Food', type: 'expense', amount: 180, accountId: 'acc-cash', description: 'Evening tea', date: thisMonth(2), time: '17:30', attachmentName: '', labels: [] },
+      { id: 'tx-7', title: 'Apollo Pharmacy', category: 'Health', type: 'expense', amount: 920, accountId: 'acc-cc', description: 'Vitamins', date: thisMonth(7), time: '14:20', attachmentName: 'pharmacy_slip.png', labels: ['Family'] },
+      { id: 'tx-8', title: 'Electricity Bill', category: 'Utilities', type: 'expense', amount: 2150, accountId: 'acc-bank', description: 'Power bill', date: thisMonth(13), time: '11:10', attachmentName: '', labels: ['Family'] },
+      { id: 'tx-9', title: 'Winter Jacket', category: 'Shopping', type: 'expense', amount: 3499, accountId: 'acc-cc', description: 'Mall purchase', date: thisMonth(19), time: '16:40', attachmentName: '', labels: ['Personal'] },
+      { id: 'tx-10', title: 'Last Month Salary', category: 'Salary', type: 'income', amount: 65000, accountId: 'acc-bank', description: 'Previous payroll', date: lastMonth(30), time: '09:00', attachmentName: '', labels: ['Work'] },
+      { id: 'tx-11', title: 'Festival Gifts & Sweets', category: 'Shopping', type: 'expense', amount: 4800, accountId: 'acc-cc', description: 'Family gifts', date: lastMonth(18), time: '19:20', attachmentName: '', labels: ['Family'] },
+      { id: 'tx-12', title: 'Train Tickets', category: 'Travel', type: 'expense', amount: 1850, accountId: 'acc-bank', description: 'Weekend trip', date: lastMonth(10), time: '07:45', attachmentName: '', labels: ['Travel'] },
     ],
     goals: [
       { id: 'g-1', name: 'Emergency Fund', saved: 42000, target: 100000, icon: 'shield-checkmark-outline', bg: '#D1FAE5', text: '#047857' },
@@ -242,6 +248,8 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // Screens (and therefore saves) stay blocked until saved data has loaded safely
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [damagedRaw, setDamagedRaw] = useState<string | null>(null);
+  const [hasRecovery, setHasRecovery] = useState(false);
+  const { theme } = useTheme();
 
   const load = useCallback(async () => {
     setLoadState('loading');
@@ -260,6 +268,7 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setLoadState('ready');
     } catch {
       setDamagedRaw(raw);
+      setHasRecovery(!!(await AsyncStorage.getItem(RECOVERY_KEY).catch(() => null)));
       setLoadState('error');
     }
   }, []);
@@ -649,7 +658,9 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const empty = root.profiles.every(
       (p) => !p.transactions.length && !p.goals.length && !p.assets.length && !p.loans.length && !p.lendBorrow.length && p.accounts.every((a) => !a.initialBalance)
     );
-    if (empty || JSON.stringify(root.profiles) === JSON.stringify(createDefaultRoot().profiles)) return;
+    // sample dates move every day, so they are ignored when checking for untouched sample data
+    const fingerprint = (profiles: ProfileData[]) => JSON.stringify(profiles, (key, value) => (key === 'date' ? undefined : value));
+    if (empty || fingerprint(root.profiles) === fingerprint(createDefaultRoot().profiles)) return;
     await AsyncStorage.setItem(RECOVERY_KEY, JSON.stringify(root));
   }, [root]);
 
@@ -689,18 +700,42 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const importBackupJson = replaceWith;
 
+  const restoreFromError = () =>
+    Alert.alert('Restore recovery copy?', 'It replaces the data that could not be loaded. A copy of that data is kept on this device.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Restore',
+        onPress: async () => {
+          try {
+            // read again so nothing is overwritten without being copied first
+            const current = await AsyncStorage.getItem(STORAGE_KEY);
+            if (current !== null) await AsyncStorage.setItem(DAMAGED_KEY, current);
+            const copy = await AsyncStorage.getItem(RECOVERY_KEY);
+            const clean = validateBackup<RootState>(JSON.parse(copy ?? ''), createDefaultRoot());
+            const next: RootState = { ...clean, currentScreen: 'home', selectedMonth: currentMonthId() };
+            await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+            setRoot(next);
+            setLoadState('ready');
+          } catch {
+            Alert.alert('Could not restore', 'Your data was left as it was.');
+          }
+        },
+      },
+    ]);
+
   if (loadState !== 'ready') {
     const button = (label: string, onPress: () => void) => (
       <Pressable onPress={onPress} style={{ padding: 14 }}>
-        <Text style={{ color: '#0F7653', fontWeight: '700' }}>{label}</Text>
+        <Text style={{ color: theme.brand, fontWeight: '700' }}>{label}</Text>
       </Pressable>
     );
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: '#F8FAF9' }}>
-        <Text style={{ color: '#0F172A', textAlign: 'center' }}>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: theme.bg }}>
+        <Text style={{ color: theme.textPrimary, textAlign: 'center' }}>
           {loadState === 'loading' ? 'Loading…' : "Your saved data couldn't be loaded. Nothing has been overwritten."}
         </Text>
         {loadState === 'error' && button('Try again', load)}
+        {loadState === 'error' && hasRecovery && button('Restore Recovery', restoreFromError)}
         {loadState === 'error' && damagedRaw !== null && button('Export saved data', () => { Share.share({ message: damagedRaw }); })}
         {loadState === 'error' && damagedRaw !== null && button('Start fresh', startFresh)}
       </View>

@@ -10,7 +10,7 @@ export function parseCsv(text: string): string[][] {
   let row: string[] = [];
   let cell = '';
   let quoted = false;
-  const s = text.replace(/^\uFEFF/, '') + '\n';
+  const s = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n') + '\n';
   for (let i = 0; i < s.length; i++) {
     const c = s[i];
     if (quoted) {

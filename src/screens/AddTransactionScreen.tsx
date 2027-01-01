@@ -17,6 +17,10 @@ export const AddTransactionScreen: React.FC = () => {
 
   const d = root.addTxDraft;
   const activeAccs = profile.accounts.filter((a) => !a.archived);
+  // when editing, keep archived accounts that this transaction uses visible
+  const original = profile.transactions.find((t) => t.id === root.editingTxId);
+  const chipsFor = (selected?: string | null, saved?: string | null) =>
+    profile.accounts.filter((a) => !a.archived || (!!original && (a.id === selected || a.id === saved)));
   const cats = d.type === 'income' ? getAllIncomeCats() : getAllExpenseCats();
 
   const [accOpen, setAccOpen] = useState(true);
@@ -172,7 +176,7 @@ export const AddTransactionScreen: React.FC = () => {
         </Pressable>
         {accOpen && (
           <View style={styles.chipWrap}>
-            {activeAccs.map((a) => {
+            {chipsFor(d.accountId, original?.accountId).map((a) => {
               const sel = d.accountId === a.id;
               return (
                 <Pressable
@@ -181,7 +185,7 @@ export const AddTransactionScreen: React.FC = () => {
                   style={[styles.chip, { backgroundColor: sel ? theme.brand : theme.surfaceMuted }]}
                 >
                   <Ionicons name={a.icon as keyof typeof Ionicons.glyphMap} size={14} color={sel ? '#FFFFFF' : theme.textSecondary} />
-                  <Text style={{ fontSize: 12, fontWeight: '600', color: sel ? '#FFFFFF' : theme.textPrimary }}>{a.name}</Text>
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: sel ? '#FFFFFF' : theme.textPrimary }}>{a.name}{a.archived ? ' (Archived)' : ''}</Text>
                 </Pressable>
               );
             })}
@@ -193,7 +197,7 @@ export const AddTransactionScreen: React.FC = () => {
         <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <Text style={{ fontSize: 13, fontWeight: '700', color: theme.textPrimary, marginBottom: 10 }}>Transfer account to</Text>
           <View style={styles.chipWrap}>
-            {activeAccs.map((a) => {
+            {chipsFor(d.toAccountId, original?.toAccountId).map((a) => {
               const sel = d.toAccountId === a.id;
               return (
                 <Pressable
@@ -201,7 +205,7 @@ export const AddTransactionScreen: React.FC = () => {
                   onPress={() => setDraft({ toAccountId: a.id })}
                   style={[styles.chip, { backgroundColor: sel ? theme.brand : theme.surfaceMuted }]}
                 >
-                  <Text style={{ fontSize: 12, fontWeight: '600', color: sel ? '#FFFFFF' : theme.textPrimary }}>{a.name}</Text>
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: sel ? '#FFFFFF' : theme.textPrimary }}>{a.name}{a.archived ? ' (Archived)' : ''}</Text>
                 </Pressable>
               );
             })}
