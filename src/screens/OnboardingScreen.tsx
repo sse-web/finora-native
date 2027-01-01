@@ -1,16 +1,18 @@
+import { PaydayPicker } from '../components/PaydayPicker';
+import { paydayId, paydayLabel } from '../utils/finance';
 import { nowTime, todayISO } from '../utils/finance';
-import React, { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { BackHandler, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../context/ThemeContext';
 import { useFinora, createDefaultRoot } from '../context/FinoraContext';
 import { BottomSheetModal } from '../components/BottomSheetModal';
-import { CURRENCIES, PAYDAY_OPTIONS } from '../theme/colors';
+import { CURRENCIES } from '../theme/colors';
 
 export const OnboardingScreen: React.FC = () => {
   const { theme } = useTheme();
-  const { profile, currency, updateProfile, updateRoot, navigate, showToast, fmtShort, getAccountColor, curOf, setCurrency } = useFinora();
+  const { profile, currency, updateProfile, updateRoot, navigate, showToast, fmtShort, getAccountColor, curOf, setCurrency, getTotals } = useFinora();
   const [step, setStep] = useState(0);
   const [nameInput, setNameInput] = useState(profile.name);
   const [numpad, setNumpad] = useState('0');
@@ -23,6 +25,15 @@ export const OnboardingScreen: React.FC = () => {
 
   const activeAccs = profile.accounts.filter((a) => !a.archived);
   const paidAcc = activeAccs.find((a) => a.id === paidFromId) || activeAccs[0];
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (step === 0) return false;
+      setStep(step - 1);
+      return true;
+    });
+    return () => sub.remove();
+  }, [step]);
 
   const handleKey = (k: string) => {
     if (k === 'del') {
@@ -159,7 +170,7 @@ export const OnboardingScreen: React.FC = () => {
           <Pressable onPress={() => setPaydaySheet(true)} style={[styles.pickerRow, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View>
               <Text style={{ fontSize: 11, color: theme.textMuted }}>Payday cycle</Text>
-              <Text style={{ fontSize: 14, fontWeight: '700', color: theme.textPrimary }}>{profile.paydayMode}</Text>
+              <Text style={{ fontSize: 14, fontWeight: '700', color: theme.textPrimary }}>{paydayLabel(paydayId(profile.paydayMode))}</Text>
             </View>
             <Ionicons name="chevron-down" size={18} color={theme.textMuted} />
           </Pressable>
@@ -179,7 +190,7 @@ export const OnboardingScreen: React.FC = () => {
           </View>
           <View style={[styles.safeCard, { backgroundColor: theme.brandSoft }]}>
             <Text style={{ fontSize: 12, color: theme.brandDark, fontWeight: '600' }}>Estimated Safe / Day</Text>
-            <Text style={{ fontSize: 26, fontWeight: '800', color: theme.brand, marginTop: 4 }}>{fmtShort(profile.monthlyBudget / 30)}</Text>
+            <Text style={{ fontSize: 26, fontWeight: '800', color: theme.brand, marginTop: 4 }}>{fmtShort(getTotals().dailySafe)}</Text>
           </View>
           <Pressable onPress={() => setStep(4)} style={[styles.primaryBtn, { backgroundColor: theme.brand }]}>
             <Text style={styles.primaryBtnText}>Continue</Text>
@@ -304,19 +315,7 @@ export const OnboardingScreen: React.FC = () => {
       </BottomSheetModal>
 
       <BottomSheetModal visible={paydaySheet} title="Payday Cycle" onClose={() => setPaydaySheet(false)}>
-        {PAYDAY_OPTIONS.map((o) => (
-          <Pressable
-            key={o.id}
-            onPress={() => { updateProfile((p) => ({ ...p, paydayMode: o.id })); setPaydaySheet(false); }}
-            style={[styles.sheetOption, { backgroundColor: profile.paydayMode === o.id ? theme.brandSoft : theme.surfaceMuted }]}
-          >
-            <View>
-              <Text style={{ fontWeight: '700', color: theme.textPrimary }}>{o.label}</Text>
-              <Text style={{ fontSize: 11, color: theme.textMuted }}>{o.sub}</Text>
-            </View>
-            {profile.paydayMode === o.id && <Ionicons name="checkmark-circle" size={18} color={theme.brand} />}
-          </Pressable>
-        ))}
+        <PaydayPicker value={profile.paydayMode} onPick={(m) => { updateProfile((p) => ({ ...p, paydayMode: m })); setPaydaySheet(false); }} />
       </BottomSheetModal>
     </ScrollView>
   );

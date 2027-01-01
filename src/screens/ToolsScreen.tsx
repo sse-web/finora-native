@@ -1,3 +1,6 @@
+import { PaydayPicker } from '../components/PaydayPicker';
+import { confirmDevice, hasDeviceLock } from '../services/deviceAuth';
+import { nowTime, paydayId, paydayLabel } from '../utils/finance';
 import { convert, parseAmount, todayISO } from '../utils/finance';
 import React, { useMemo, useState } from 'react';
 import {
@@ -32,13 +35,6 @@ const SUGGESTED_GOALS = [
   { name: 'New Phone / Laptop', target: 65000, icon: 'laptop-outline', bg: '#EFF6FF', text: '#1D4ED8' },
   { name: 'Goa / Himachal Trip', target: 35000, icon: 'airplane-outline', bg: '#FEF3C7', text: '#B45309' },
   { name: 'Tax & Insurance Reserve', target: 50000, icon: 'document-text-outline', bg: '#F3E8FF', text: '#6D28D9' },
-];
-
-const PAYDAY_MODES = [
-  '1st of every month',
-  '25th of every month',
-  'Last day of month',
-  'Every Friday (Weekly)',
 ];
 
 const WIDGET_LABELS: { key: keyof HomeWidgetsConfig; label: string; sub: string }[] = [
@@ -224,11 +220,11 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
   // 2. MONTHLY BUDGET
   // =========================================================================
   if (screen === 'budget') {
-    const budget = Math.max(1, profile.monthlyBudget || 25000);
-    const spent = totals.totalOut;
+    const budget = Math.max(1, totals.budgetLimit || 25000);
+    const spent = totals.budgetSpent;
     const rem = Math.max(0, budget - spent);
     const pct = Math.min(100, Math.round((spent / budget) * 100));
-    const safeDaily = Math.round(rem / 15);
+    const safeDaily = Math.round(totals.dailySafe);
     const slices = breakdown.items.slice(0, 5).map((i) => ({ pct: i.pct, color: i.meta.hex }));
 
     return (
@@ -259,7 +255,7 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
                 </View>
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.labelSmall, { color: theme.textMuted }]}>Monthly Limit</Text>
+                <Text style={[styles.labelSmall, { color: theme.textMuted }]}>{totals.budgetLimit === profile.monthlyBudget ? 'Budget limit' : 'Weekly limit'}</Text>
                 <Text style={[styles.bigNum, { color: theme.textPrimary }]}>{fmtMoney(budget)}</Text>
                 <View style={{ height: 8 }} />
                 <Text style={{ fontSize: 13, color: theme.textSecondary }}>
@@ -731,8 +727,6 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
           <TouchableOpacity
             onPress={() => {
               const defAcc = profile.accounts.find((a) => !a.archived)?.id || 'acc_bank';
-              const today = new Date().toISOString().slice(0, 10);
-              const nowTime = new Date().toTimeString().slice(0, 5);
               updateProfile((p) => ({
                 ...p,
                 transactions: [
@@ -749,8 +743,8 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
                     ),
                     accountId: defAcc,
                     description: `Total ${fmtMoney(grand)} split by ${people}`,
-                    date: today,
-                    time: nowTime,
+                    date: todayISO(),
+                    time: nowTime(),
                     attachmentName: '',
                     labels: ['Split'],
                   },
@@ -1163,6 +1157,7 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
 
     const restoreJson = async () => {
       if (busy) return;
+      if (root.backupSettings.deviceAuth && !(await confirmDevice('Restore backup'))) return;
       setBusy(true);
       let json = restoreJsonText;
       try {
@@ -1242,6 +1237,7 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
 
             <TouchableOpacity
               onPress={async () => {
+                if (root.backupSettings.deviceAuth && !(await confirmDevice('Restore recovery copy'))) return;
                 const ok = await restoreRecovery();
                 showToast(ok ? 'Restored automatic recovery snapshot' : 'No recovery snapshot available');
               }}
@@ -1283,7 +1279,10 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
               </View>
               <Switch
                 value={root.backupSettings.deviceAuth}
-                onValueChange={(v) => updateRoot((r) => ({ ...r, backupSettings: { ...r.backupSettings, deviceAuth: v } }))}
+                onValueChange={async (v) => {
+                  if (!v && !(await confirmDevice('Turn off restore protection'))) return;
+                  updateRoot((r) => ({ ...r, backupSettings: { ...r.backupSettings, deviceAuth: v } }));
+                }}
                 trackColor={{ true: theme.brand }}
               />
             </View>
@@ -1388,7 +1387,7 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
             <Ionicons name="calendar-outline" size={20} color={theme.brand} />
             <View style={{ flex: 1 }}>
               <Text style={{ fontWeight: '700', color: theme.textPrimary }}>Payday Cycle</Text>
-              <Text style={{ fontSize: 12, color: theme.textMuted }}>{profile.paydayMode}</Text>
+              <Text style={{ fontSize: 12, color: theme.textMuted }}>{paydayLabel(paydayId(profile.paydayMode))}</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
           </TouchableOpacity>
@@ -1421,7 +1420,11 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
             </View>
             <Switch
               value={root.prefs.appLock}
-              onValueChange={(v) => updateRoot((r) => ({ ...r, prefs: { ...r.prefs, appLock: v } }))}
+              onValueChange={async (v) => {
+                if (v && !(await hasDeviceLock())) return showToast('Set up a screen lock on your phone first');
+                if (!(await confirmDevice(v ? 'Turn on App Lock' : 'Turn off App Lock'))) return;
+                updateRoot((r) => ({ ...r, prefs: { ...r.prefs, appLock: v } }));
+              }}
               trackColor={{ true: theme.brand }}
             />
           </View>
@@ -1528,20 +1531,7 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
       </BottomSheetModal>
 
       <BottomSheetModal visible={paydaySheet} title="Select Payday Cycle" onClose={() => setPaydaySheet(false)}>
-        {PAYDAY_MODES.map((m) => (
-          <TouchableOpacity
-            key={m}
-            onPress={() => {
-              updateProfile((p) => ({ ...p, paydayMode: m }));
-              setPaydaySheet(false);
-              showToast('Payday cycle updated');
-            }}
-            style={[styles.sheetRow, { borderBottomColor: theme.border }]}
-          >
-            <Text style={{ fontWeight: '700', color: theme.textPrimary }}>{m}</Text>
-            {profile.paydayMode === m && <Ionicons name="checkmark" size={20} color={theme.brand} />}
-          </TouchableOpacity>
-        ))}
+        <PaydayPicker value={profile.paydayMode} onPick={(m) => { updateProfile((p) => ({ ...p, paydayMode: m })); setPaydaySheet(false); showToast('Payday cycle updated'); }} />
       </BottomSheetModal>
 
       <BottomSheetModal visible={labelsSheet} title="Manage Labels" onClose={() => setLabelsSheet(false)}>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BottomSheetModal } from './BottomSheetModal';
 import { useTheme } from '../context/ThemeContext';
@@ -53,6 +53,10 @@ export const CalculatorModal: React.FC<CalculatorModalProps> = ({
 }) => {
   const { theme } = useTheme();
   const [expr, setExpr] = useState(initialValue || '0');
+
+  useEffect(() => {
+    if (visible) setExpr((initialValue || '0').replace(/,/g, ''));
+  }, [visible]);
 
   const handleKey = (k: string) => {
     if (k === 'AC') {

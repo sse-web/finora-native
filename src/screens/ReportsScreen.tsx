@@ -75,7 +75,7 @@ export const ReportsScreen: React.FC = () => {
       <View style={styles.grid2}>
         {[
           { label: 'Savings Rate', val: `${totals.savingsRate}%`, sub: `${fmtShort(totals.kept)} kept`, color: theme.brand },
-          { label: 'Avg. Daily', val: fmtShort(totals.avgDaily), sub: 'across 31 days', color: theme.textPrimary },
+          { label: 'Avg. Daily', val: fmtShort(totals.avgDaily), sub: `across ${totals.days} days`, color: theme.textPrimary },
           { label: 'Avg. Transaction', val: fmtShort(totals.avgTx), sub: `${totals.expenseCount} expenses`, color: theme.textPrimary },
           { label: 'Peak Day', val: totals.peakDay, sub: fmtShort(totals.peakAmt), color: theme.danger },
         ].map((q) => (
@@ -109,7 +109,7 @@ export const ReportsScreen: React.FC = () => {
             </Pressable>
           </View>
         </View>
-        <BarOrLineChartSvg mode={chartMode} income={totals.totalIn} expense={totals.totalOut} />
+        <BarOrLineChartSvg mode={chartMode} {...totals.chart} />
       </View>
 
       <Text style={{ fontSize: 14, fontWeight: '700', color: theme.textPrimary }}>Financial Reports</Text>

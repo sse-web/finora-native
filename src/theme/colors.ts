@@ -124,8 +124,10 @@ export const DEFAULT_INCOME_CATS: CategoryMeta[] = [
 export const PAYDAY_OPTIONS = [
   { id: '1st', label: 'On the 1st', sub: 'Calendar months' },
   { id: 'set', label: 'On a set date', sub: 'Pick the day, 2nd to 28th' },
-  { id: 'last', label: 'On the last working day', sub: 'End of month cycle' },
-  { id: 'varies', label: 'It varies', sub: 'Freelance, business, no fixed day' },
+  { id: 'last', label: 'On the last working day', sub: 'Monday to Friday' },
+  { id: 'month-end', label: 'On the last day', sub: 'End of each month' },
+  { id: 'friday', label: 'Every Friday', sub: 'Weekly share of the monthly budget' },
+  { id: 'varies', label: 'It varies', sub: 'Uses calendar months' },
 ];
 
 export const SUGGESTED_GOALS = [

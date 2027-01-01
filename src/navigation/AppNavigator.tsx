@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Alert,
+  BackHandler,
   StyleSheet,
   Text,
   TextInput,
@@ -52,6 +53,16 @@ export const AppNavigator: React.FC = () => {
 
   const screen = root.currentScreen;
   const showBottomBar = TAB_SCREENS.includes(screen);
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (screen === 'home' || screen === 'onboarding') return false; // exit, or let onboarding step back
+      const tools: ScreenName[] = ['budget', 'goals', 'networth', 'split', 'lendborrow', 'recurring', 'converter', 'receipts', 'backup', 'settings'];
+      navigate(screen === 'account-detail' || screen === 'edit-account' ? 'accounts' : tools.includes(screen) ? 'tools' : 'home');
+      return true;
+    });
+    return () => sub.remove();
+  }, [screen, navigate]);
 
   const renderScreen = () => {
     switch (screen) {

@@ -1,3 +1,4 @@
+import { byNewest, todayISO } from '../utils/finance';
 import { parseAmount } from '../utils/finance';
 import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
@@ -210,7 +211,7 @@ export const AccountsScreen: React.FC<{ onSelectTx: (tx: Transaction) => void }>
     const acc = profile.accounts.find((a) => a.id === root.selectedAccountId) || profile.accounts[0];
     const st = getAccountStats(acc);
     const col = getAccountColor(acc.colorId);
-    const txs = profile.transactions.filter((t) => t.accountId === acc.id || t.toAccountId === acc.id);
+    const txs = profile.transactions.filter((t) => t.accountId === acc.id || t.toAccountId === acc.id).sort(byNewest);
     const isLastActive = !acc.archived && profile.accounts.filter((a) => !a.archived).length <= 1;
 
     const archive = () => {
@@ -365,7 +366,8 @@ export const AccountsScreen: React.FC<{ onSelectTx: (tx: Transaction) => void }>
       {activeAccs.map((acc) => {
         const st = getAccountStats(acc);
         const col = getAccountColor(acc.colorId);
-        const pts = [st.balance * 0.65, st.balance * 0.72, st.balance * 0.7, st.balance * 0.85, st.balance * 0.92, st.balance];
+        // balance at the end of each of the last six weeks
+        const pts = [5, 4, 3, 2, 1, 0].map((w) => getAccountStats(acc, w ? todayISO(new Date(Date.now() - w * 7 * 86400000)) : undefined).balance);
         return (
           <Pressable
             key={acc.id}

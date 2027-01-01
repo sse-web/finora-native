@@ -26,15 +26,13 @@ export const SparklineSvg: React.FC<{ points: number[]; width?: number; height?:
 
 export const BarOrLineChartSvg: React.FC<{
   mode: 'bar' | 'line';
-  income: number;
-  expense: number;
+  labels: string[];
+  inc: number[];
+  exp: number[];
   width?: number;
   height?: number;
-}> = ({ mode, income, expense, width = 310, height = 136 }) => {
-  const labels = ['W1', 'W2', 'W3', 'W4'];
-  const incVals = [income * 0.25, income * 0.2, income * 0.15, income * 0.4];
-  const expVals = [expense * 0.22, expense * 0.3, expense * 0.18, expense * 0.3];
-  const max = Math.max(...incVals, ...expVals, 100);
+}> = ({ mode, labels, inc: incVals, exp: expVals, width = 310, height = 136 }) => {
+  const max = Math.max(...incVals, ...expVals, 1);
 
   return (
     <View style={{ alignItems: 'center' }}>

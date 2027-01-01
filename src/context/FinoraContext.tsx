@@ -1,4 +1,4 @@
-import { convert, currentMonthId, monthPrefix, nowTime, todayISO } from '../utils/finance';
+import { convert, currentMonthId, monthPrefix, byNewest, chartSeries, payCycle, periodDays, nowTime, todayISO } from '../utils/finance';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, Share, Text, View } from 'react-native';
 import { validateBackup } from '../services/validateBackup';
@@ -164,7 +164,7 @@ export function createDefaultRoot(): RootState {
       habits: true,
       templates: true,
     },
-    prefs: { dailyReminder: true, appLock: false },
+    prefs: { dailyReminder: false, appLock: false },
     backupSettings: { encrypt: true, deviceAuth: true },
   };
 }
@@ -173,6 +173,12 @@ export interface TotalsSummary {
   totalBalance: number;
   totalIn: number;
   totalOut: number;
+  budgetSpent: number;
+  budgetLimit: number;
+  daysLeft: number;
+  days: number;
+  monthDays: number;
+  chart: { labels: string[]; inc: number[]; exp: number[] };
   kept: number;
   savingsRate: number;
   avgDaily: number;
@@ -211,7 +217,7 @@ interface FinoraContextValue {
   toMain: (amount: number, accountId: string) => number;
   setCurrency: (code: string) => void;
   logSaved: (item: QuickTemplate | RecurringBill, description: string, labels: string[]) => string | null;
-  getAccountStats: (acc: Account) => { inc: number; exp: number; balance: number };
+  getAccountStats: (acc: Account, upTo?: string) => { inc: number; exp: number; balance: number };
   getFilteredTx: () => Transaction[];
   getTotals: () => TotalsSummary;
   getCategoryBreakdown: (accountFilterId?: string) => {
@@ -246,6 +252,10 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         const parsed = JSON.parse(raw) as Partial<RootState>;
         if (!parsed.profiles?.length) throw new Error('No profiles in saved data');
         setRoot({ ...createDefaultRoot(), ...parsed, selectedMonth: currentMonthId() });
+      } else {
+        // first launch: an empty profile and the welcome screens
+        const own = createProfileData('My Profile', 'INR', false);
+        setRoot({ ...createDefaultRoot(), profiles: [own], activeProfileId: own.id, selectedAccountId: own.accounts[0].id, currentScreen: 'onboarding' });
       }
       setLoadState('ready');
     } catch {
@@ -438,10 +448,11 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   const getAccountStats = useCallback(
-    (acc: Account) => {
+    (acc: Account, upTo?: string) => {
       let inc = 0;
       let exp = 0;
       for (const tx of profile.transactions) {
+        if (upTo && tx.date > upTo) continue;
         const amt = Number(tx.amount) || 0;
         if (tx.type === 'income' && tx.accountId === acc.id) inc += amt;
         else if (tx.type === 'expense' && tx.accountId === acc.id) exp += amt;
@@ -459,8 +470,8 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const getFilteredTx = useCallback(() => {
     const prefix = monthPrefix(root.selectedMonth);
-    if (!prefix) return profile.transactions;
-    return profile.transactions.filter((tx) => (tx.date || '').startsWith(prefix));
+    const list = prefix ? profile.transactions.filter((tx) => (tx.date || '').startsWith(prefix)) : profile.transactions;
+    return [...list].sort(byNewest);
   }, [profile.transactions, root.selectedMonth]);
 
   const getTotals = useCallback((): TotalsSummary => {
@@ -492,7 +503,10 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     const kept = totalIn - totalOut;
     const savingsRate = totalIn > 0 ? Math.round(((totalIn - totalOut) / totalIn) * 1000) / 10 : 0;
-    const avgDaily = totalOut / 31;
+    const prefix = monthPrefix(root.selectedMonth);
+    const included = profile.transactions.filter((t) => includedIds.has(t.accountId));
+    const days = periodDays(prefix, included.map((t) => t.date));
+    const avgDaily = totalOut / days;
     const avgTx = expensesList.length ? totalOut / expensesList.length : 0;
     let peakDay = '—';
     let peakAmt = 0;
@@ -503,21 +517,38 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
     });
     const largestExp = [...expensesList].sort((a, b) => toMain(b.amount, b.accountId) - toMain(a.amount, a.accountId))[0] || null;
-    const monthlyRemaining = Math.max(0, profile.monthlyBudget - totalOut);
-    const budgetPct = profile.monthlyBudget > 0 ? Math.min(100, Math.round((totalOut / profile.monthlyBudget) * 100)) : 0;
-    const dailySafe = monthlyRemaining / 10;
+    // Budget figures follow the current pay cycle, unless an earlier or later month is being viewed
+    const cycle = payCycle(profile.paydayMode);
+    const current = !prefix || todayISO().startsWith(prefix);
+    const budgetLimit = current && cycle.weekly ? Math.round((profile.monthlyBudget * 12) / 52) : profile.monthlyBudget;
+    const budgetSpent = current
+      ? included.filter((t) => t.type === 'expense' && t.date >= cycle.start && t.date < cycle.end).reduce((s, t) => s + toMain(t.amount, t.accountId), 0)
+      : totalOut;
+    const monthlyRemaining = Math.max(0, budgetLimit - budgetSpent);
+    const budgetPct = budgetLimit > 0 ? Math.min(100, Math.round((budgetSpent / budgetLimit) * 100)) : 0;
+    const daysLeft = current ? cycle.daysLeft : 0;
+    const dailySafe = daysLeft ? monthlyRemaining / daysLeft : 0;
+    const chart = chartSeries(included.map((t) => ({ date: t.date, type: t.type, value: toMain(t.amount, t.accountId) })), prefix);
+    const shownMonth = prefix || todayISO().slice(0, 7);
+    const monthDays = new Date(Number(shownMonth.slice(0, 4)), Number(shownMonth.slice(5)), 0).getDate();
     const habitsScore = Math.max(25, Math.min(98, Math.round(100 - Math.max(0, budgetPct - 25) * 0.6)));
     const assetsTotal = (profile.assets || []).reduce((s, a) => s + (Number(a.value) || 0), 0);
     const loansTotal = (profile.loans || []).reduce((s, l) => s + (Number(l.remaining) || 0), 0);
     const netWorth = totalBalance + assetsTotal - loansTotal;
     const activeDays = new Set(
-      periodTx.map((t) => parseInt((t.date || '').split('-')[2] || '0', 10)).filter((n) => n > 0)
+      periodTx.filter((t) => t.date.startsWith(shownMonth)).map((t) => parseInt((t.date || '').split('-')[2] || '0', 10)).filter((n) => n > 0)
     );
 
     return {
       totalBalance,
       totalIn,
       totalOut,
+      budgetSpent,
+      budgetLimit,
+      daysLeft,
+      days,
+      monthDays,
+      chart,
       kept,
       savingsRate,
       avgDaily,
@@ -535,7 +566,7 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       activeDays,
       expenseCount: expensesList.length,
     };
-  }, [getFilteredTx, profile, getAccountStats, toMain]);
+  }, [getFilteredTx, profile, getAccountStats, toMain, root.selectedMonth]);
 
   const getCategoryBreakdown = useCallback(
     (accountFilterId?: string) => {
@@ -615,7 +646,10 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   // Keeps a copy of the current data. Untouched sample data never replaces an earlier copy.
   const saveRecovery = useCallback(async () => {
-    if (JSON.stringify(root.profiles) === JSON.stringify(createDefaultRoot().profiles)) return;
+    const empty = root.profiles.every(
+      (p) => !p.transactions.length && !p.goals.length && !p.assets.length && !p.loans.length && !p.lendBorrow.length && p.accounts.every((a) => !a.initialBalance)
+    );
+    if (empty || JSON.stringify(root.profiles) === JSON.stringify(createDefaultRoot().profiles)) return;
     await AsyncStorage.setItem(RECOVERY_KEY, JSON.stringify(root));
   }, [root]);
 

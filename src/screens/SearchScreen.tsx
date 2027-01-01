@@ -1,3 +1,4 @@
+import { byNewest } from '../utils/finance';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -23,7 +24,8 @@ export const SearchScreen: React.FC<{ onSelectTx: (tx: Transaction) => void }> =
     return true;
   });
 
-  if (sortMode === 'date-asc') list = [...list].reverse();
+  list = [...list].sort(byNewest);
+  if (sortMode === 'date-asc') list.reverse();
   else if (sortMode === 'amt-desc') list = [...list].sort((a, b) => toMain(b.amount, b.accountId) - toMain(a.amount, a.accountId));
 
   let inc = 0;

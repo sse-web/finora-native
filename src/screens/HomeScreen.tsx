@@ -165,7 +165,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenProfile, onSelectT
               <View style={[styles.progressBg, { backgroundColor: theme.surfaceMuted }]}>
                 <View style={[styles.progressFill, { width: `${totals.budgetPct}%`, backgroundColor: theme.brand }]} />
               </View>
-              <Text style={{ fontSize: 10, color: theme.textMuted, marginTop: 5 }}>{totals.budgetPct}% of {fmtShort(profile.monthlyBudget)}</Text>
+              <Text style={{ fontSize: 10, color: theme.textMuted, marginTop: 5 }}>{totals.budgetPct}% of {fmtShort(totals.budgetLimit)}</Text>
             </Pressable>
           )}
 
@@ -186,7 +186,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenProfile, onSelectT
             <Pressable onPress={() => navigate('reports')} style={[styles.bentoCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
               <View style={styles.bentoTop}>
                 <Text style={[styles.bentoLabel, { color: theme.textMuted }]}>Calendar</Text>
-                <Text style={{ fontSize: 10, fontWeight: '700', color: theme.brand }}>{totals.activeDays.size}/31 d</Text>
+                <Text style={{ fontSize: 10, fontWeight: '700', color: theme.brand }}>{totals.activeDays.size}/{totals.monthDays} d</Text>
               </View>
               <View style={styles.heatGrid}>
                 {Array.from({ length: 28 }).map((_, idx) => (
@@ -194,7 +194,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenProfile, onSelectT
                     key={idx}
                     style={[
                       styles.heatDot,
-                      { backgroundColor: totals.activeDays.has(idx + 4) ? theme.brand : theme.surfaceMuted },
+                      { backgroundColor: totals.activeDays.has(idx + totals.monthDays - 27) ? theme.brand : theme.surfaceMuted },
                     ]}
                   />
                 ))}
