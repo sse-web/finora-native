@@ -24,7 +24,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeScreen, onSelect }) 
 
   const resolvedTab: ScreenName = [
     'budget', 'goals', 'networth', 'split', 'lendborrow',
-    'recurring', 'converter', 'receipts', 'backup', 'settings',
+    'recurring', 'converter', 'receipts', 'backup', 'settings', 'customize',
   ].includes(activeScreen)
     ? 'tools'
     : activeScreen === 'account-detail'

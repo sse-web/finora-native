@@ -1378,6 +1378,17 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
 
         <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <Text style={[styles.sectionHead, { color: theme.textPrimary, marginTop: 0 }]}>Preferences</Text>
+          <TouchableOpacity onPress={() => navigate('customize')} style={[styles.actionRow, { borderBottomColor: theme.border }]}>
+            <Ionicons name="color-palette-outline" size={20} color={theme.brand} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontWeight: '700', color: theme.textPrimary }}>Customize Theme & App Icon</Text>
+              <Text style={{ fontSize: 12, color: theme.textMuted }}>
+                AMOLED black, 9 color styles, corners, FAB & 48 Finora logos
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
+          </TouchableOpacity>
+
           <TouchableOpacity onPress={() => setCurrencySheet(true)} style={[styles.actionRow, { borderBottomColor: theme.border }]}>
             <Ionicons name="cash-outline" size={20} color={theme.brand} />
             <View style={{ flex: 1 }}>
@@ -1625,7 +1636,7 @@ const styles = StyleSheet.create({
   segmentWrap: { flexDirection: 'row', padding: 4, borderRadius: 14, marginBottom: 14 },
   segmentBtn: { flex: 1, paddingVertical: 9, borderRadius: 11, alignItems: 'center' },
   fieldLabel: { fontSize: 12, fontWeight: '700', marginBottom: 6 },
-  input: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 11, fontSize: 15, marginBottom: 12 },
+  input: { borderWidth: 1.5, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, minHeight: 48, fontSize: 15, marginBottom: 12 },
   primaryBtn: { paddingVertical: 14, borderRadius: 14, alignItems: 'center', marginTop: 4 },
   primaryBtnText: { color: '#FFF', fontWeight: '800', fontSize: 15 },
   statBox: { flex: 1, padding: 14, borderRadius: 16 },

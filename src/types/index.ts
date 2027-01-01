@@ -1,4 +1,14 @@
 export type ThemeMode = 'system' | 'light' | 'dark';
+export type ColorStyleId =
+  | 'emerald'
+  | 'ocean'
+  | 'indigo'
+  | 'plum'
+  | 'crimson'
+  | 'amber'
+  | 'teal'
+  | 'slate'
+  | 'forest';
 export type TxType = 'expense' | 'income' | 'transfer';
 export type AccountTypeId = 'Bank' | 'Cash' | 'Credit card' | 'Savings';
 export type AccountViewMode = 'carousel' | 'grid' | 'compact' | 'grouped' | 'stacked';
@@ -22,7 +32,8 @@ export type ScreenName =
   | 'converter'
   | 'receipts'
   | 'backup'
-  | 'settings';
+  | 'settings'
+  | 'customize';
 
 export interface CurrencyMeta {
   code: string;
@@ -166,6 +177,21 @@ export interface HomeWidgetsConfig {
   labels: boolean;
   habits: boolean;
   templates: boolean;
+  // Phase 1 Bento Grid extended cards (optional for legacy backup compatibility)
+  accountsCard?: boolean;
+  reportsCard?: boolean;
+  budgetsCard?: boolean;
+  assetsCard?: boolean;
+  billSplitter?: boolean;
+  loansCard?: boolean;
+  analyticsCard?: boolean;
+  recurringCard?: boolean;
+  categoriesCard?: boolean;
+  weekVsLast?: boolean;
+  last30Days?: boolean;
+  placesCard?: boolean;
+  peopleCard?: boolean;
+  trendCard?: boolean;
 }
 
 export interface AddTxDraft {
@@ -195,6 +221,12 @@ export interface RootState {
   editingTxId: string | null;
   addTxDraft: AddTxDraft;
   homeWidgets: HomeWidgetsConfig;
-  prefs: { dailyReminder: boolean; appLock: boolean };
+  prefs: {
+    dailyReminder: boolean;
+    appLock: boolean;
+    crashReports?: boolean;
+    getStartedDismissed?: boolean;
+    widgetPromoDismissed?: boolean;
+  };
   backupSettings: { encrypt: boolean; deviceAuth: boolean };
 }

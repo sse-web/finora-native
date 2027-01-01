@@ -20,6 +20,7 @@ import { AccountsScreen } from '../screens/AccountsScreen';
 import { ReportsScreen } from '../screens/ReportsScreen';
 import { SearchScreen } from '../screens/SearchScreen';
 import { ToolsScreen } from '../screens/ToolsScreen';
+import { CustomizeScreen } from '../screens/CustomizeScreen';
 import { BottomNav } from '../components/BottomNav';
 import { BottomSheetModal } from '../components/BottomSheetModal';
 import { Toast } from '../components/Toast';
@@ -28,7 +29,7 @@ import type { ScreenName, ThemeMode, Transaction } from '../types';
 const TAB_SCREENS: ScreenName[] = ['home', 'accounts', 'reports', 'search', 'tools'];
 
 export const AppNavigator: React.FC = () => {
-  const { theme, isDark, mode, setMode } = useTheme();
+  const { theme, isDark, mode, roundFab, setMode } = useTheme();
   const {
     root,
     profile,
@@ -56,7 +57,11 @@ export const AppNavigator: React.FC = () => {
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (screen === 'home' || screen === 'onboarding') return false; // exit, or let onboarding step back
+      if (screen === 'home' || screen === 'onboarding') return false;
+      if (screen === 'customize') {
+        navigate('settings');
+        return true;
+      }
       const tools: ScreenName[] = ['budget', 'goals', 'networth', 'split', 'lendborrow', 'recurring', 'converter', 'receipts', 'backup', 'settings'];
       navigate(screen === 'account-detail' || screen === 'edit-account' ? 'accounts' : tools.includes(screen) ? 'tools' : 'home');
       return true;
@@ -80,6 +85,8 @@ export const AppNavigator: React.FC = () => {
         return <ReportsScreen />;
       case 'search':
         return <SearchScreen onSelectTx={setSelectedTx} />;
+      case 'customize':
+        return <CustomizeScreen />;
       default:
         return <ToolsScreen onSelectTx={setSelectedTx} />;
     }
@@ -131,7 +138,13 @@ export const AppNavigator: React.FC = () => {
         <>
           <TouchableOpacity
             onPress={() => openNewTx('expense')}
-            style={[styles.fab, { backgroundColor: theme.brand }]}
+            style={[
+              styles.fab,
+              {
+                backgroundColor: theme.brand,
+                borderRadius: roundFab ? 28 : 20,
+              },
+            ]}
             activeOpacity={0.9}
           >
             <Ionicons name="add" size={28} color="#FFFFFF" />
@@ -258,17 +271,17 @@ export const AppNavigator: React.FC = () => {
             style={[styles.shortcutCard, { backgroundColor: theme.surfaceMuted }]}
           >
             <Ionicons name="share-outline" size={20} color={theme.brand} />
-            <Text style={{ fontWeight: '700', color: theme.textPrimary, marginTop: 6 }}>Export CSV</Text>
+            <Text style={{ fontWeight: '700', color: theme.textPrimary, marginTop: 6 }}>Export & PDF</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             onPress={() => {
               setProfileSheetOpen(false);
-              navigate('settings');
+              navigate('customize');
             }}
             style={[styles.shortcutCard, { backgroundColor: theme.surfaceMuted }]}
           >
-            <Ionicons name="options-outline" size={20} color={theme.brand} />
+            <Ionicons name="color-palette-outline" size={20} color={theme.brand} />
             <Text style={{ fontWeight: '700', color: theme.textPrimary, marginTop: 6 }}>Customize</Text>
           </TouchableOpacity>
         </View>
@@ -387,7 +400,6 @@ const styles = StyleSheet.create({
     bottom: 84,
     width: 56,
     height: 56,
-    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
     elevation: 6,
@@ -417,10 +429,11 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   input: {
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
+    borderWidth: 1.5,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    minHeight: 46,
     fontSize: 14,
   },
   themeRow: {

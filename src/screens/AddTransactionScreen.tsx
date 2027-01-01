@@ -1,6 +1,7 @@
 import { nowTime, parseAmount, todayISO } from '../utils/finance';
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useFinora } from '../context/FinoraContext';
@@ -8,16 +9,46 @@ import { CalculatorModal } from '../components/CalculatorModal';
 import { BottomSheetModal } from '../components/BottomSheetModal';
 import type { Transaction, TxType } from '../types';
 
+function parseIsoDate(iso: string): Date {
+  const parts = (iso || '').split('-').map(Number);
+  if (parts.length === 3 && !parts.some(Number.isNaN)) {
+    return new Date(parts[0], parts[1] - 1, parts[2]);
+  }
+  return new Date();
+}
+
+function parseTimeStr(hm: string): Date {
+  const d = new Date();
+  const parts = (hm || '').split(':').map(Number);
+  if (parts.length >= 2 && !Number.isNaN(parts[0]) && !Number.isNaN(parts[1])) {
+    d.setHours(parts[0], parts[1], 0, 0);
+  }
+  return d;
+}
+
+function formatDateNice(iso: string): string {
+  const d = parseIsoDate(iso);
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return `${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+}
+
+function formatTime12h(hm: string): string {
+  const [hRaw, mRaw] = (hm || '12:00').split(':').map(Number);
+  const h = Number.isNaN(hRaw) ? 12 : hRaw;
+  const m = Number.isNaN(mRaw) ? 0 : mRaw;
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  const hr12 = h % 12 || 12;
+  return `${hr12}:${String(m).padStart(2, '0')} ${ampm}`;
+}
+
 export const AddTransactionScreen: React.FC = () => {
-  const { theme } = useTheme();
+  const { theme, cardRadius } = useTheme();
   const {
     root, profile, updateRoot, updateProfile, navigate,
     getAllExpenseCats, getAllIncomeCats, getAccountById, fmtMoney, showToast, curOf,
   } = useFinora();
 
   const d = root.addTxDraft;
-  const activeAccs = profile.accounts.filter((a) => !a.archived);
-  // when editing, keep archived accounts that this transaction uses visible
   const original = profile.transactions.find((t) => t.id === root.editingTxId);
   const chipsFor = (selected?: string | null, saved?: string | null) =>
     profile.accounts.filter((a) => !a.archived || (!!original && (a.id === selected || a.id === saved)));
@@ -32,9 +63,50 @@ export const AddTransactionScreen: React.FC = () => {
   const [newCatName, setNewCatName] = useState('');
   const [addLabelOpen, setAddLabelOpen] = useState(false);
   const [newLabelName, setNewLabelName] = useState('');
+  const [pickerMode, setPickerMode] = useState<'date' | 'time' | null>(null);
 
   const setDraft = (patch: Partial<typeof d>) =>
     updateRoot((prev) => ({ ...prev, addTxDraft: { ...prev.addTxDraft, ...patch } }));
+
+  const handleBack = () => {
+    const hasUnsaved = Boolean(d.name.trim() || d.amount.trim() || d.description.trim());
+    if (!hasUnsaved) {
+      navigate('home');
+      return;
+    }
+    Alert.alert('Discard changes?', 'Your unsaved transaction details will be cleared.', [
+      { text: 'Keep editing', style: 'cancel' },
+      {
+        text: 'Discard',
+        style: 'destructive',
+        onPress: () => {
+          updateRoot((prev) => ({
+            ...prev,
+            editingTxId: null,
+            addTxDraft: { ...prev.addTxDraft, name: '', amount: '', description: '', labels: [] },
+            currentScreen: 'home',
+          }));
+        },
+      },
+    ]);
+  };
+
+  const onPickerChange = (event: DateTimePickerEvent, selected?: Date) => {
+    if (Platform.OS === 'android') {
+      setPickerMode(null);
+    }
+    if (event.type === 'dismissed' || !selected) return;
+    if (pickerMode === 'date') {
+      const y = selected.getFullYear();
+      const m = String(selected.getMonth() + 1).padStart(2, '0');
+      const day = String(selected.getDate()).padStart(2, '0');
+      setDraft({ date: `${y}-${m}-${day}` });
+    } else if (pickerMode === 'time') {
+      const hh = String(selected.getHours()).padStart(2, '0');
+      const mm = String(selected.getMinutes()).padStart(2, '0');
+      setDraft({ time: `${hh}:${mm}` });
+    }
+  };
 
   const commitTx = (mode: 'default' | 'another' | 'template' | 'recurring') => {
     const amt = parseAmount(d.amount);
@@ -96,15 +168,19 @@ export const AddTransactionScreen: React.FC = () => {
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 18, paddingBottom: 40, gap: 14 }}>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: theme.bg }}
+      contentContainerStyle={{ padding: 18, paddingBottom: 44, gap: 14 }}
+      keyboardShouldPersistTaps="handled"
+    >
       <View style={styles.header}>
-        <Pressable onPress={() => navigate('home')} style={[styles.backBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <Pressable onPress={handleBack} style={[styles.backBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <Ionicons name="arrow-back" size={18} color={theme.textPrimary} />
         </Pressable>
-        <Text style={{ fontSize: 16, fontWeight: '800', color: theme.textPrimary }}>
+        <Text style={{ fontSize: 17, fontWeight: '800', color: theme.textPrimary }}>
           {root.editingTxId ? 'Edit Transaction' : 'Transaction'}
         </Text>
-        <View style={{ width: 38 }} />
+        <View style={{ width: 40 }} />
       </View>
 
       {/* Type Switcher */}
@@ -122,49 +198,117 @@ export const AddTransactionScreen: React.FC = () => {
         ))}
       </View>
 
-      <TextInput
-        value={d.name}
-        onChangeText={(v) => setDraft({ name: v })}
-        placeholder={d.type === 'income' ? 'Income name' : d.type === 'transfer' ? 'Transfer name' : 'Expense name'}
-        placeholderTextColor={theme.textMuted}
-        style={[styles.input, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.textPrimary }]}
-      />
-
-      <View style={{ position: 'relative', justifyContent: 'center' }}>
+      <View>
+        <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+          {d.type === 'income' ? 'Income title' : d.type === 'transfer' ? 'Transfer title' : 'Expense title'}
+        </Text>
         <TextInput
-          value={d.amount}
-          onChangeText={(v) => setDraft({ amount: v })}
-          keyboardType="decimal-pad"
-          placeholder="Amount (e.g. 1000.00)"
+          value={d.name}
+          onChangeText={(v) => setDraft({ name: v })}
+          placeholder="e.g. Lunch, Uber ride"
           placeholderTextColor={theme.textMuted}
-          style={[styles.input, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.textPrimary, fontWeight: '800', paddingRight: 52 }]}
+          style={[styles.input, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.textPrimary }]}
         />
-        <Pressable onPress={() => setCalcOpen(true)} style={[styles.calcBtn, { backgroundColor: theme.brandSoft }]}>
-          <Ionicons name="calculator-outline" size={18} color={theme.brand} />
+      </View>
+
+      <View>
+        <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>Amount</Text>
+        <View style={{ position: 'relative', justifyContent: 'center' }}>
+          <TextInput
+            value={d.amount}
+            onChangeText={(v) => setDraft({ amount: v })}
+            keyboardType="decimal-pad"
+            placeholder="0.00"
+            placeholderTextColor={theme.textMuted}
+            style={[
+              styles.input,
+              {
+                backgroundColor: theme.surface,
+                borderColor: theme.border,
+                color: theme.textPrimary,
+                fontWeight: '800',
+                fontSize: 17,
+                paddingRight: 58,
+              },
+            ]}
+          />
+          <Pressable onPress={() => setCalcOpen(true)} style={[styles.calcBtn, { backgroundColor: theme.brandSoft }]}>
+            <Ionicons name="calculator-outline" size={20} color={theme.brand} />
+          </Pressable>
+        </View>
+      </View>
+
+      <View>
+        <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>Description (optional)</Text>
+        <TextInput
+          value={d.description}
+          onChangeText={(v) => setDraft({ description: v })}
+          placeholder="Add a short note..."
+          placeholderTextColor={theme.textMuted}
+          multiline
+          style={[
+            styles.input,
+            {
+              backgroundColor: theme.surface,
+              borderColor: theme.border,
+              color: theme.textPrimary,
+              minHeight: 54,
+              textAlignVertical: 'center',
+            },
+          ]}
+        />
+      </View>
+
+      {/* Native Date Picker & Time Picker Triggers */}
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Pressable
+          onPress={() => setPickerMode('date')}
+          style={[styles.dateBox, { backgroundColor: theme.surface, borderColor: theme.border }]}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 11, color: theme.textMuted, fontWeight: '600' }}>Date</Text>
+            <Text style={{ fontSize: 14, fontWeight: '700', color: theme.textPrimary, marginTop: 3 }}>
+              {formatDateNice(d.date)}
+            </Text>
+          </View>
+          <Ionicons name="calendar-outline" size={19} color={theme.brand} />
+        </Pressable>
+
+        <Pressable
+          onPress={() => setPickerMode('time')}
+          style={[styles.dateBox, { backgroundColor: theme.surface, borderColor: theme.border }]}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 11, color: theme.textMuted, fontWeight: '600' }}>Time</Text>
+            <Text style={{ fontSize: 14, fontWeight: '700', color: theme.textPrimary, marginTop: 3 }}>
+              {formatTime12h(d.time)}
+            </Text>
+          </View>
+          <Ionicons name="time-outline" size={19} color={theme.brand} />
         </Pressable>
       </View>
 
-      <TextInput
-        value={d.description}
-        onChangeText={(v) => setDraft({ description: v })}
-        placeholder="Description (optional)"
-        placeholderTextColor={theme.textMuted}
-        style={[styles.input, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.textPrimary }]}
-      />
-
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <View style={[styles.dateBox, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <Text style={{ fontSize: 10, color: theme.textMuted, fontWeight: '600' }}>Date</Text>
-          <TextInput value={d.date} onChangeText={(v) => setDraft({ date: v })} style={{ fontSize: 13, fontWeight: '700', color: theme.textPrimary, marginTop: 2 }} />
+      {pickerMode !== null && (
+        <View>
+          <DateTimePicker
+            value={pickerMode === 'date' ? parseIsoDate(d.date) : parseTimeStr(d.time)}
+            mode={pickerMode}
+            display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+            onChange={onPickerChange}
+          />
+          {Platform.OS === 'ios' && (
+            <Pressable
+              onPress={() => setPickerMode(null)}
+              style={[styles.saveBtn, { backgroundColor: theme.brand, marginTop: 8 }]}
+            >
+              <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Done</Text>
+            </Pressable>
+          )}
         </View>
-        <View style={[styles.dateBox, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <Text style={{ fontSize: 10, color: theme.textMuted, fontWeight: '600' }}>Time</Text>
-          <TextInput value={d.time} onChangeText={(v) => setDraft({ time: v })} style={{ fontSize: 13, fontWeight: '700', color: theme.textPrimary, marginTop: 2 }} />
-        </View>
-      </View>
+      )}
 
       {/* Collapsible Account Card */}
-      <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+      <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border, borderRadius: cardRadius }]}>
         <Pressable onPress={() => setAccOpen(!accOpen)} style={styles.cardHeader}>
           <View>
             <Text style={{ fontSize: 13, fontWeight: '700', color: theme.textPrimary }}>
@@ -194,7 +338,7 @@ export const AddTransactionScreen: React.FC = () => {
       </View>
 
       {d.type === 'transfer' ? (
-        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border, borderRadius: cardRadius }]}>
           <Text style={{ fontSize: 13, fontWeight: '700', color: theme.textPrimary, marginBottom: 10 }}>Transfer account to</Text>
           <View style={styles.chipWrap}>
             {chipsFor(d.toAccountId, original?.toAccountId).map((a) => {
@@ -212,7 +356,7 @@ export const AddTransactionScreen: React.FC = () => {
           </View>
         </View>
       ) : (
-        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border, borderRadius: cardRadius }]}>
           <Pressable onPress={() => setCatOpen(!catOpen)} style={styles.cardHeader}>
             <View>
               <Text style={{ fontSize: 13, fontWeight: '700', color: theme.textPrimary }}>Category</Text>
@@ -244,7 +388,7 @@ export const AddTransactionScreen: React.FC = () => {
       )}
 
       {/* Collapsible Labels Card */}
-      <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+      <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border, borderRadius: cardRadius }]}>
         <Pressable onPress={() => setLabelOpen(!labelOpen)} style={styles.cardHeader}>
           <View>
             <Text style={{ fontSize: 13, fontWeight: '700', color: theme.textPrimary }}>Labels</Text>
@@ -370,17 +514,34 @@ export const AddTransactionScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  backBtn: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  backBtn: { width: 40, height: 40, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   segBar: { flexDirection: 'row', padding: 4, borderRadius: 999, borderWidth: 1 },
-  segBtn: { flex: 1, paddingVertical: 10, borderRadius: 999, alignItems: 'center' },
-  input: { borderRadius: 16, borderWidth: 1, paddingHorizontal: 15, paddingVertical: 13, fontSize: 14 },
-  calcBtn: { position: 'absolute', right: 8, width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  dateBox: { flex: 1, borderRadius: 16, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 10 },
-  card: { borderRadius: 18, borderWidth: 1, padding: 14 },
+  segBtn: { flex: 1, paddingVertical: 11, borderRadius: 999, alignItems: 'center' },
+  fieldLabel: { fontSize: 12, fontWeight: '700', marginBottom: 6, marginLeft: 2 },
+  input: {
+    borderRadius: 15,
+    borderWidth: 1.5,
+    paddingHorizontal: 15,
+    paddingVertical: 13,
+    minHeight: 50,
+    fontSize: 15,
+  },
+  calcBtn: { position: 'absolute', right: 8, width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  dateBox: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 15,
+    borderWidth: 1.5,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    minHeight: 56,
+  },
+  card: { borderWidth: 1, padding: 14 },
   cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12 },
-  saveBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 999 },
-  moreBtn: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 12 },
+  saveBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 15, borderRadius: 999 },
+  moreBtn: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   sheetOpt: { padding: 14, borderRadius: 16, marginBottom: 8 },
 });

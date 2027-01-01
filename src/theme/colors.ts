@@ -1,4 +1,4 @@
-import type { AccountTypeId, CategoryMeta, CurrencyMeta } from '../types';
+import type { AccountTypeId, CategoryMeta, ColorStyleId, CurrencyMeta } from '../types';
 
 export interface ThemePalette {
   mode: 'light' | 'dark';
@@ -22,6 +22,29 @@ export interface ThemePalette {
   navInactive: string;
   inputBg: string;
 }
+
+export interface ColorStyleMeta {
+  id: ColorStyleId;
+  name: string;
+  brand: string;
+  brandDark: string;
+  brandDeep: string;
+  brandSoftLight: string;
+  brandSoftDark: string;
+  brandDarkMode: string;
+}
+
+export const COLOR_STYLES: ColorStyleMeta[] = [
+  { id: 'emerald', name: 'Finora Emerald', brand: '#0F7653', brandDark: '#0D5E43', brandDeep: '#083D2C', brandSoftLight: '#ECFDF5', brandSoftDark: '#123128', brandDarkMode: '#10B981' },
+  { id: 'ocean', name: 'Ocean Blue', brand: '#1D4ED8', brandDark: '#1E40AF', brandDeep: '#1E3A8A', brandSoftLight: '#EFF6FF', brandSoftDark: '#152544', brandDarkMode: '#3B82F6' },
+  { id: 'teal', name: 'Deep Teal', brand: '#0F766E', brandDark: '#115E59', brandDeep: '#134E4A', brandSoftLight: '#F0FDFA', brandSoftDark: '#11302E', brandDarkMode: '#14B8A6' },
+  { id: 'indigo', name: 'Royal Indigo', brand: '#4338CA', brandDark: '#3730A3', brandDeep: '#312E81', brandSoftLight: '#EEF2FF', brandSoftDark: '#1E1D44', brandDarkMode: '#6366F1' },
+  { id: 'plum', name: 'Berry Plum', brand: '#7E22CE', brandDark: '#6B21A8', brandDeep: '#581C87', brandSoftLight: '#FAF5FF', brandSoftDark: '#2B163F', brandDarkMode: '#A855F7' },
+  { id: 'crimson', name: 'Ruby Rose', brand: '#BE123C', brandDark: '#9F1239', brandDeep: '#881337', brandSoftLight: '#FFF1F2', brandSoftDark: '#3A1320', brandDarkMode: '#F43F5E' },
+  { id: 'amber', name: 'Warm Amber', brand: '#B45309', brandDark: '#92400E', brandDeep: '#78350F', brandSoftLight: '#FFFBEB', brandSoftDark: '#36230D', brandDarkMode: '#F59E0B' },
+  { id: 'forest', name: 'Forest Moss', brand: '#15803D', brandDark: '#166534', brandDeep: '#14532D', brandSoftLight: '#F0FDF4', brandSoftDark: '#122F1B', brandDarkMode: '#22C55E' },
+  { id: 'slate', name: 'Graphite Slate', brand: '#334155', brandDark: '#1E293B', brandDeep: '#0F172A', brandSoftLight: '#F1F5F9', brandSoftDark: '#1D2733', brandDarkMode: '#94A3B8' },
+];
 
 export const LIGHT_THEME: ThemePalette = {
   mode: 'light',
@@ -69,6 +92,31 @@ export const DARK_THEME: ThemePalette = {
   inputBg: '#1A2E29',
 };
 
+export function buildThemePalette(isDark: boolean, colorStyle: ColorStyleId, amoledBlack: boolean): ThemePalette {
+  const base = isDark ? DARK_THEME : LIGHT_THEME;
+  const style = COLOR_STYLES.find((c) => c.id === colorStyle) || COLOR_STYLES[0];
+  const amoledPatch = isDark && amoledBlack
+    ? {
+        bg: '#000000',
+        surface: '#0B0F0E',
+        surfaceMuted: '#141B19',
+        border: '#1E2724',
+        navBg: '#000000',
+        navBorder: '#18211E',
+        inputBg: '#121917',
+      }
+    : {};
+
+  return {
+    ...base,
+    ...amoledPatch,
+    brand: isDark ? style.brandDarkMode : style.brand,
+    brandDark: style.brandDark,
+    brandDeep: style.brandDeep,
+    brandSoft: isDark ? style.brandSoftDark : style.brandSoftLight,
+  };
+}
+
 export const CURRENCIES: CurrencyMeta[] = [
   { code: 'INR', symbol: '₹', name: 'Indian Rupee', locale: 'en-IN', rateToINR: 1 },
   { code: 'USD', symbol: '$', name: 'US Dollar', locale: 'en-US', rateToINR: 84.5 },
@@ -96,6 +144,15 @@ export const ACCOUNT_COLORS = [
   { id: 'amber', hex: '#B45309', hex2: '#D97706' },
   { id: 'rose', hex: '#BE123C', hex2: '#E11D48' },
   { id: 'slate', hex: '#334155', hex2: '#475569' },
+  { id: 'indigo', hex: '#4338CA', hex2: '#6366F1' },
+  { id: 'sky', hex: '#0284C7', hex2: '#0EA5E9' },
+  { id: 'forest', hex: '#15803D', hex2: '#22C55E' },
+  { id: 'crimson', hex: '#B91C1C', hex2: '#EF4444' },
+  { id: 'orange', hex: '#C2410C', hex2: '#F97316' },
+  { id: 'fuchsia', hex: '#A21CAF', hex2: '#D946EF' },
+  { id: 'pink', hex: '#BE185D', hex2: '#EC4899' },
+  { id: 'bronze', hex: '#78350F', hex2: '#B45309' },
+  { id: 'obsidian', hex: '#111827', hex2: '#374151' },
 ];
 
 export const DEFAULT_EXPENSE_CATS: CategoryMeta[] = [
