@@ -9,6 +9,8 @@ import { getAppIcon } from '../services/appIcon';
 import { resolveAmbientEffect } from '../services/weatherAmbient';
 import { TxRow } from '../components/TxRow';
 import { BottomSheetModal } from '../components/BottomSheetModal';
+import { HomeHeroCard } from '../components/home/HomeHeroCard';
+import { HomeOverviewBento } from '../components/home/HomeOverviewBento';
 import type { HomeWidgetsConfig, ScreenName, Transaction } from '../types';
 
 interface HomeScreenProps {
@@ -18,29 +20,33 @@ interface HomeScreenProps {
 
 type WidgetKey = keyof HomeWidgetsConfig;
 
-const OVERVIEW_WIDGET_META: { key: WidgetKey; label: string; icon: keyof typeof Ionicons.glyphMap; defaultOn: boolean }[] = [
-  { key: 'safeDay', label: 'Safe to Spend', icon: 'shield-checkmark-outline', defaultOn: true },
-  { key: 'netWorth', label: 'Net Worth', icon: 'trending-up-outline', defaultOn: true },
-  { key: 'accountsCard', label: 'Accounts', icon: 'card-outline', defaultOn: true },
+// Exact HTML demo Overview cards (no extra non-demo cards)
+const OVERVIEW_WIDGET_META: {
+  key: WidgetKey;
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  defaultOn: boolean;
+}[] = [
+  { key: 'accountsCard', label: 'Accounts', icon: 'business-outline', defaultOn: true },
   { key: 'reportsCard', label: 'Reports', icon: 'pie-chart-outline', defaultOn: true },
   { key: 'budgetsCard', label: 'Budgets', icon: 'wallet-outline', defaultOn: true },
+  { key: 'assetsCard', label: 'Assets', icon: 'diamond-outline', defaultOn: true },
+  { key: 'billSplitter', label: 'Bill splitter', icon: 'cut-outline', defaultOn: true },
+  { key: 'lendBorrow', label: 'Lend & borrow', icon: 'people-outline', defaultOn: true },
+  { key: 'loansCard', label: 'Loans', icon: 'calculator-outline', defaultOn: true },
   { key: 'goals', label: 'Goals', icon: 'flag-outline', defaultOn: true },
-  { key: 'lendBorrow', label: 'Lend & Borrow', icon: 'people-outline', defaultOn: true },
-  { key: 'templates', label: 'Quick Templates', icon: 'flash-outline', defaultOn: true },
-  { key: 'habits', label: 'Spending Habits', icon: 'pulse-outline', defaultOn: true },
-  { key: 'calendar', label: 'Calendar', icon: 'calendar-outline', defaultOn: true },
   { key: 'labels', label: 'Labels', icon: 'pricetag-outline', defaultOn: true },
-  { key: 'assetsCard', label: 'Assets', icon: 'diamond-outline', defaultOn: false },
-  { key: 'loansCard', label: 'Loans & EMIs', icon: 'calculator-outline', defaultOn: false },
-  { key: 'billSplitter', label: 'Bill Splitter', icon: 'git-branch-outline', defaultOn: false },
-  { key: 'recurringCard', label: 'Recurring Bills', icon: 'repeat-outline', defaultOn: false },
-  { key: 'analyticsCard', label: 'Analytics', icon: 'bar-chart-outline', defaultOn: false },
-  { key: 'categoriesCard', label: 'Top Categories', icon: 'layers-outline', defaultOn: false },
-  { key: 'weekVsLast', label: 'This Week vs Last', icon: 'swap-vertical-outline', defaultOn: false },
-  { key: 'last30Days', label: 'Last 30 Days', icon: 'time-outline', defaultOn: false },
-  { key: 'placesCard', label: 'Places', icon: 'location-outline', defaultOn: false },
-  { key: 'peopleCard', label: 'People', icon: 'person-outline', defaultOn: false },
-  { key: 'trendCard', label: 'Monthly Trend', icon: 'analytics-outline', defaultOn: false },
+  { key: 'analyticsCard', label: 'Analytics', icon: 'bar-chart-outline', defaultOn: true },
+  { key: 'recurringCard', label: 'Recurring', icon: 'repeat-outline', defaultOn: true },
+  { key: 'categoriesCard', label: 'Categories', icon: 'shapes-outline', defaultOn: true },
+  { key: 'weekVsLast', label: 'This week vs last', icon: 'swap-vertical-outline', defaultOn: true },
+  { key: 'last30Days', label: 'Last 30 days', icon: 'trending-up-outline', defaultOn: true },
+  { key: 'placesCard', label: 'Places', icon: 'location-outline', defaultOn: true },
+  { key: 'peopleCard', label: 'People', icon: 'person-outline', defaultOn: true },
+  { key: 'habits', label: 'Spending habits', icon: 'pulse-outline', defaultOn: true },
+  { key: 'templates', label: 'Templates', icon: 'layers-outline', defaultOn: true },
+  { key: 'calendar', label: 'Calendar', icon: 'calendar-outline', defaultOn: true },
+  { key: 'trendCard', label: 'Trend', icon: 'trending-down-outline', defaultOn: true },
 ];
 
 function getGreeting(): string {
@@ -70,193 +76,153 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenProfile, onSelectT
     navigate,
     getTotals,
     getFilteredTx,
-    getAccountStats,
     getCategoryBreakdown,
+    getAccountStats,
+    getAccountById,
     fmtMoney,
     fmtShort,
-    logSaved,
-    showToast,
     curOf,
     toMain,
+    logSaved,
+    showToast,
   } = useFinora();
 
   const [monthModal, setMonthModal] = useState(false);
   const [balanceSheet, setBalanceSheet] = useState(false);
   const [balanceTab, setBalanceTab] = useState<'account' | 'currency'>('account');
   const [customizeOpen, setCustomizeOpen] = useState(false);
-  const [lastRepeatedId, setLastRepeatedId] = useState<string | null>(null);
+  const [repeatedMap, setRepeatedMap] = useState<Record<string, string>>({});
 
   const totals = getTotals();
   const filteredTx = getFilteredTx();
   const bd = getCategoryBreakdown();
-  const activeAccounts = profile.accounts.filter((a) => !a.archived);
+  const masked = (val: string) => (root.hideBalance ? '••••••' : val);
+
   const iconSource = getAppIcon(appIconId).source;
   const ambientInfo = useMemo(() => resolveAmbientEffect(phase2.ambient), [phase2.ambient]);
-  const balanceStyle = phase2.homeLayout.balanceStyle;
-  const overviewStyle = phase2.homeLayout.overviewStyle;
-  const isFrostedHero = balanceStyle === 'Frosted';
-  const heroColors: [string, string, string] =
-    balanceStyle === 'Colourful'
-      ? ['#0F7653', '#0D9488', '#0284C7']
-      : isFrostedHero
-      ? [theme.surface, theme.surfaceMuted, theme.surface]
-      : [theme.brand, theme.brandDark, theme.brandDeep];
-  const heroText = isFrostedHero ? theme.textPrimary : '#FFFFFF';
-  const heroMuted = isFrostedHero ? theme.textSecondary : 'rgba(255,255,255,0.85)';
-  const heroPillBg = isFrostedHero ? theme.brandSoft : 'rgba(255,255,255,0.18)';
-  const heroStripBg = isFrostedHero ? theme.surfaceMuted : 'rgba(0,0,0,0.18)';
+
+  const monthOptions = useMemo(() => getMonthOptions(profile.transactions), [profile.transactions]);
+  const currentMonthLabel = useMemo(() => {
+    const hit = monthOptions.find((m) => m.id === root.selectedMonth);
+    return hit ? hit.label : root.selectedMonth;
+  }, [monthOptions, root.selectedMonth]);
+  const monthShort = currentMonthLabel.slice(0, 3);
 
   const isWidgetOn = (key: WidgetKey): boolean => {
-    const val = root.homeWidgets[key];
-    if (typeof val === 'boolean') return val;
-    return OVERVIEW_WIDGET_META.find((w) => w.key === key)?.defaultOn ?? false;
+    const cur = root.homeWidgets[key];
+    if (typeof cur === 'boolean') return cur;
+    return OVERVIEW_WIDGET_META.find((m) => m.key === key)?.defaultOn ?? false;
   };
 
   const toggleWidget = (key: WidgetKey) => {
-    updateRoot((prev) => ({
-      ...prev,
-      homeWidgets: { ...prev.homeWidgets, [key]: !isWidgetOn(key) },
-    }));
+    const next = !isWidgetOn(key);
+    updateRoot((r) => ({ ...r, homeWidgets: { ...r.homeWidgets, [key]: next } }));
   };
 
-  // Yesterday's transactions for 1-tap Repeat
   const yesterdayTx = useMemo(() => {
     const y = yesterdayISO();
-    const list = profile.transactions.filter((t) => t.date === y && t.type === 'expense');
-    if (list.length > 0) return list.slice(0, 3);
-    return profile.transactions.filter((t) => t.type === 'expense').slice(0, 2);
+    return profile.transactions.filter((t) => t.date === y).slice(0, 2);
   }, [profile.transactions]);
 
-  const repeatTransaction = (tx: Transaction) => {
-    const newId = 'tx-' + Date.now();
-    const copy: Transaction = {
-      ...tx,
-      id: newId,
-      date: todayISO(),
-      time: nowTime(),
-    };
-    updateProfile((p) => ({ ...p, transactions: [copy, ...p.transactions] }));
-    setLastRepeatedId(newId);
-    showToast(`Repeated "${tx.title}" for today`);
-  };
+  const periodAnalytics = useMemo(() => {
+    const now = Date.now();
+    const dayMs = 86400000;
+    let thisWeek = 0;
+    let last30 = 0;
+    let lastMonthExp = 0;
+    const prevDate = new Date();
+    prevDate.setMonth(prevDate.getMonth() - 1);
+    const prevPrefix = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
+    for (const tx of profile.transactions) {
+      if (tx.type !== 'expense') continue;
+      const amt = toMain(tx.amount, tx.accountId);
+      if ((tx.date || '').startsWith(prevPrefix)) lastMonthExp += amt;
+      const ts = new Date(tx.date).getTime();
+      if (Number.isNaN(ts)) continue;
+      const diff = (now - ts) / dayMs;
+      if (diff >= 0 && diff <= 7) thisWeek += amt;
+      if (diff >= 0 && diff <= 30) last30 += amt;
+    }
+    const vsLastMonthPct =
+      lastMonthExp > 0 ? Math.round(((totals.totalOut - lastMonthExp) / lastMonthExp) * 100) : 0;
+    const projectedMonthEnd = totals.totalOut > 0 ? -Math.round(totals.avgDaily * totals.monthDays) : 0;
+    return { thisWeek, last30, lastMonthExp, vsLastMonthPct, projectedMonthEnd };
+  }, [profile.transactions, toMain, totals.totalOut, totals.avgDaily, totals.monthDays]);
 
-  const undoRepeat = () => {
-    if (!lastRepeatedId) return;
-    const idToRemove = lastRepeatedId;
-    updateProfile((p) => ({
-      ...p,
-      transactions: p.transactions.filter((t) => t.id !== idToRemove),
-    }));
-    setLastRepeatedId(null);
-    showToast('Undid repeated transaction');
-  };
+  const activeAccounts = useMemo(
+    () => profile.accounts.filter((a) => !a.archived),
+    [profile.accounts]
+  );
+  const includedAccounts = useMemo(
+    () => activeAccounts.filter((a) => a.countInTotal && !a.excluded),
+    [activeAccounts]
+  );
 
-  // Currency breakdown for Total Balance sheet
   const currencyBreakdown = useMemo(() => {
-    const map = new Map<string, number>();
+    const map: Record<string, number> = {};
     for (const acc of activeAccounts) {
       if (acc.excluded || !acc.countInTotal) continue;
       const code = acc.currencyCode || profile.currencyCode;
       const st = getAccountStats(acc);
       const signed = acc.isOwed ? -st.balance : st.balance;
-      map.set(code, (map.get(code) || 0) + signed);
+      map[code] = (map[code] || 0) + signed;
     }
-    return Array.from(map.entries());
-  }, [activeAccounts, getAccountStats, profile.currencyCode]);
+    return Object.entries(map);
+  }, [activeAccounts, profile.currencyCode, getAccountStats]);
 
-  // Weekly & 30-day comparisons for Bento cards
-  const periodAnalytics = useMemo(() => {
-    const now = new Date();
-    const msDay = 86400000;
-    let thisWeek = 0;
-    let lastWeek = 0;
-    let last30 = 0;
-    for (const tx of profile.transactions) {
-      if (tx.type !== 'expense') continue;
-      const d = new Date(tx.date);
-      const diffDays = Math.floor((now.getTime() - d.getTime()) / msDay);
-      const amt = toMain(tx.amount, tx.accountId);
-      if (diffDays >= 0 && diffDays < 7) thisWeek += amt;
-      else if (diffDays >= 7 && diffDays < 14) lastWeek += amt;
-      if (diffDays >= 0 && diffDays < 30) last30 += amt;
+  const repeatTransaction = (tx: Transaction) => {
+    const existingNewId = repeatedMap[tx.id];
+    if (existingNewId) {
+      // Undo repeat
+      updateProfile((p) => ({
+        ...p,
+        transactions: p.transactions.filter((t) => t.id !== existingNewId),
+      }));
+      setRepeatedMap((prev) => {
+        const next = { ...prev };
+        delete next[tx.id];
+        return next;
+      });
+      showToast('Repeated entry undone');
+      return;
     }
-    return { thisWeek, lastWeek, last30 };
-  }, [profile.transactions, toMain]);
-
-  const overBudgetBy = Math.max(0, totals.budgetSpent - totals.budgetLimit);
-  const masked = (s: string) => (root.hideBalance ? '••••••' : s);
-
-  const getStartedSteps = [
-    { label: 'Add your accounts', done: activeAccounts.length >= 2, onPress: () => navigate('accounts') },
-    { label: 'Log your first transaction', done: profile.transactions.length > 0, onPress: () => navigate('add-tx') },
-    { label: 'Set a monthly budget', done: profile.monthlyBudget > 0, onPress: () => navigate('budget') },
-  ];
-  const getStartedDismissed = Boolean(root.prefs.getStartedDismissed);
-  const widgetPromoDismissed = Boolean(root.prefs.widgetPromoDismissed);
-
-  const openCount = profile.lendBorrow.filter((x) => !x.settled).length;
-
-  const renderBentoCard = (
-    key: WidgetKey,
-    title: string,
-    value: string,
-    sub: string,
-    icon: keyof typeof Ionicons.glyphMap,
-    target: ScreenName,
-    accent?: string
-  ) => {
-    if (!isWidgetOn(key)) return null;
-    return (
-      <Pressable
-        key={key}
-        onPress={() => navigate(target)}
-        style={[
-          styles.bentoCard,
-          {
-            width: overviewStyle === 'Classic' ? '100%' : '48.3%',
-            paddingVertical: overviewStyle === 'Detailed' ? 16 : 14,
-            backgroundColor: theme.surface,
-            borderColor: theme.border,
-            borderRadius: cardRadius,
-          },
-        ]}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <View style={[styles.bentoIcon, { backgroundColor: theme.brandSoft }]}>
-            <Ionicons name={icon} size={16} color={accent || theme.brand} />
-          </View>
-          <Ionicons name="chevron-forward" size={14} color={theme.textMuted} />
-        </View>
-        <Text style={{ fontSize: 11, fontWeight: '700', color: theme.textMuted, marginTop: 10 }} numberOfLines={1}>
-          {title}
-        </Text>
-        <Text
-          style={{ fontSize: 16, fontWeight: '800', color: accent || theme.textPrimary, marginTop: 2 }}
-          numberOfLines={1}
-        >
-          {value}
-        </Text>
-        <Text style={{ fontSize: 10, color: theme.textMuted, marginTop: 2 }} numberOfLines={1}>
-          {sub}
-        </Text>
-      </Pressable>
-    );
+    const newId = 'tx-' + Date.now();
+    const clone: Transaction = {
+      ...tx,
+      id: newId,
+      date: todayISO(),
+      time: nowTime(),
+    };
+    updateProfile((p) => ({ ...p, transactions: [clone, ...p.transactions] }));
+    setRepeatedMap((prev) => ({ ...prev, [tx.id]: newId }));
+    showToast(`Repeated "${tx.title}" for today`);
   };
+
+  const openLendCount = profile.lendBorrow.filter((x) => !x.settled).length;
+  const overSpendAmt = totals.totalOut > totals.totalIn ? totals.totalOut - totals.totalIn : 0;
+  const getStartedDismissed = !!root.prefs.getStartedDismissed;
+  const widgetPromoDismissed = !!root.prefs.widgetPromoDismissed;
+  const topCat = bd.items[0] || null;
+
+  const getStartedItems: { icon: keyof typeof Ionicons.glyphMap; label: string; screen: ScreenName }[] = [
+    { icon: 'wallet-outline', label: 'Set a monthly budget', screen: 'budget' },
+    { icon: 'flag-outline', label: 'Add a savings goal', screen: 'goals' },
+    { icon: 'calendar-outline', label: 'Add a bill or subscription', screen: 'recurring' },
+    { icon: 'people-outline', label: 'Track money you lent or borrowed', screen: 'lendborrow' },
+  ];
 
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: theme.bg }}
-      contentContainerStyle={{ padding: 18, paddingBottom: 115, gap: 14 }}
+      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 118, gap: 16 }}
     >
-      {/* Top Bar: Dynamic Finora Logo + New + Customize + Profile Avatar */}
+      {/* 1. Top Bar (Exact HTML Demo) */}
       <View style={styles.topBar}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Image source={iconSource} style={styles.brandLogo} />
-          <View>
-            <Text style={{ fontSize: 19, fontWeight: '900', color: theme.textPrimary, letterSpacing: -0.3 }}>
-              Finora
-            </Text>
-          </View>
+          <Text style={{ fontSize: 19, fontWeight: '900', color: theme.textPrimary, letterSpacing: -0.3 }}>
+            Finora
+          </Text>
         </View>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -264,332 +230,306 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenProfile, onSelectT
             onPress={() => navigate('changelog')}
             style={[styles.newPill, { backgroundColor: theme.brandSoft }]}
           >
-            <Ionicons name="sparkles" size={12} color={theme.brand} />
-            <Text style={{ fontSize: 11, fontWeight: '800', color: theme.brand }}>New</Text>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: theme.brand }}>New</Text>
           </Pressable>
 
           <Pressable
             onPress={() => setCustomizeOpen(true)}
-            style={[styles.iconCircle, { backgroundColor: theme.surface, borderColor: theme.border }]}
+            style={[styles.iconBoxBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}
           >
-            <Ionicons name="grid-outline" size={17} color={theme.textPrimary} />
+            <Ionicons name="grid-outline" size={16} color={theme.textPrimary} />
           </Pressable>
 
           <Pressable onPress={onOpenProfile} style={[styles.avatarBtn, { backgroundColor: theme.brand }]}>
-            <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>
+            <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 12 }}>
               {profile.name.slice(0, 2).toUpperCase()}
             </Text>
           </Pressable>
         </View>
       </View>
 
-      {/* Greeting + Live Weather / Season Pill + Status Links */}
-      <View>
+      {/* 2. Greeting + Live Weather/Season Pill + Inline Status Sentence */}
+      <View style={{ paddingHorizontal: 2 }}>
         <View style={styles.rowBetween}>
-          <Text style={{ fontSize: 20, fontWeight: '800', color: theme.textPrimary, flex: 1 }} numberOfLines={1}>
-            {getGreeting()}, {profile.name.split(' ')[0]}
+          <Text style={{ fontSize: 19, fontWeight: '800', color: theme.textPrimary, flex: 1 }} numberOfLines={1}>
+            {getGreeting()}, {profile.name.split(' ')[0]}.
           </Text>
           <Pressable
             onPress={() => navigate('seasons-festivals')}
             style={[
-              styles.newPill,
+              styles.ambientPill,
               {
-                backgroundColor: phase2.ambient.enabled ? theme.brandSoft : theme.surfaceMuted,
-                borderWidth: 1,
+                backgroundColor: theme.surface,
                 borderColor: theme.border,
               },
             ]}
           >
             <Text style={{ fontSize: 12 }}>{ambientInfo.emoji}</Text>
-            <Text style={{ fontSize: 11, fontWeight: '700', color: theme.brand }} numberOfLines={1}>
-              {phase2.ambient.enabled ? ambientInfo.pillText : 'Ambient Off'}
+            <Text style={{ fontSize: 11, fontWeight: '700', color: theme.textSecondary }} numberOfLines={1}>
+              {phase2.ambient.enabled ? ambientInfo.pillText : 'Off'}
             </Text>
           </Pressable>
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 }}>
+
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 5, marginTop: 4 }}>
+          <Text style={{ fontSize: 12.5, color: theme.textMuted }}>You have</Text>
           <Pressable onPress={() => navigate('backup')} style={styles.inlineLink}>
-            <Ionicons name="cloud-done-outline" size={13} color={theme.brand} />
-            <Text style={{ fontSize: 12, fontWeight: '700', color: theme.brand }}>Backup</Text>
+            <Ionicons name="cloud-outline" size={13} color={theme.brand} />
+            <Text style={{ fontSize: 12.5, fontWeight: '700', color: theme.brand }}>backup,</Text>
           </Pressable>
-          <Pressable onPress={() => navigate('settings')} style={styles.inlineLink}>
-            <Ionicons name="notifications-outline" size={13} color={theme.textSecondary} />
-            <Text style={{ fontSize: 12, fontWeight: '600', color: theme.textSecondary }}>
-              {root.prefs.dailyReminder ? 'Reminders on' : 'Reminders'}
-            </Text>
+          <Pressable onPress={() => navigate('security-reminders')} style={styles.inlineLink}>
+            <Ionicons name="notifications-outline" size={13} color={theme.brand} />
+            <Text style={{ fontSize: 12.5, fontWeight: '700', color: theme.brand }}>notification</Text>
           </Pressable>
+          <Text style={{ fontSize: 12.5, color: theme.textMuted }}>and</Text>
           <Pressable onPress={() => navigate('customize')} style={styles.inlineLink}>
-            <Ionicons name="color-palette-outline" size={13} color={theme.textSecondary} />
-            <Text style={{ fontSize: 12, fontWeight: '600', color: theme.textSecondary }}>Theme & Icon</Text>
+            <Ionicons name="color-palette-outline" size={13} color={theme.brand} />
+            <Text style={{ fontSize: 12.5, fontWeight: '700', color: theme.brand }}>theme</Text>
           </Pressable>
         </View>
       </View>
 
-      {/* Hero Total Balance Card (Bold / Frosted / Colourful) */}
-      <LinearGradient
-        colors={heroColors}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={[
-          styles.heroCard,
-          {
-            borderRadius: Math.max(cardRadius, 20),
-            borderWidth: isFrostedHero ? 1 : 0,
-            borderColor: theme.border,
-          },
-        ]}
-      >
-        <View style={styles.rowBetween}>
-          <Pressable onPress={() => setBalanceSheet(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <Text style={{ color: heroMuted, fontSize: 13, fontWeight: '700' }}>Total balance</Text>
-            <Ionicons name="chevron-forward" size={14} color={heroMuted} />
-          </Pressable>
+      {/* 3. Hero Total Balance Card (Bold / Frosted / Colourful) */}
+      <HomeHeroCard
+        balanceStyle={phase2.homeLayout.balanceStyle}
+        cardRadius={cardRadius}
+        monthLabel={currentMonthLabel}
+        totalBalanceStr={masked(fmtMoney(totals.totalBalance))}
+        inStr={masked(fmtMoney(totals.totalIn))}
+        outStr={masked(fmtMoney(totals.totalOut))}
+        keptStr={masked(fmtMoney(totals.kept))}
+        overByStr={overSpendAmt > 0 ? masked(fmtShort(overSpendAmt)) : null}
+        savingsRate={totals.savingsRate}
+        outPctLabel={totals.totalOut > 0 ? '↗ 100%' : '→ 0%'}
+        vsLastMonthPct={periodAnalytics.vsLastMonthPct}
+        includedAccountsCount={includedAccounts.length}
+        totalAccountsCount={activeAccounts.length}
+        hideBalance={root.hideBalance}
+        onPressBalance={() => setBalanceSheet(true)}
+        onPressPeriod={() => setMonthModal(true)}
+        onToggleHide={() => updateRoot((r) => ({ ...r, hideBalance: !r.hideBalance }))}
+      />
 
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Pressable onPress={() => setMonthModal(true)} style={[styles.heroPill, { backgroundColor: heroPillBg }]}>
-              <Text style={{ color: isFrostedHero ? theme.brand : '#FFFFFF', fontSize: 11, fontWeight: '700' }}>
-                {root.selectedMonth}
-              </Text>
-              <Ionicons name="chevron-down" size={12} color={isFrostedHero ? theme.brand : '#FFFFFF'} />
-            </Pressable>
-            <Pressable
-              onPress={() => updateRoot((r) => ({ ...r, hideBalance: !r.hideBalance }))}
-              style={[styles.heroEye, { backgroundColor: heroPillBg }]}
-            >
-              <Ionicons
-                name={root.hideBalance ? 'eye-off-outline' : 'eye-outline'}
-                size={16}
-                color={isFrostedHero ? theme.brand : '#FFFFFF'}
-              />
-            </Pressable>
-          </View>
-        </View>
-
-        <Text style={[styles.heroBalance, { color: heroText }]}>{masked(fmtMoney(totals.totalBalance))}</Text>
-
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
-          {overBudgetBy > 0 ? (
-            <View style={[styles.statusBadge, { backgroundColor: isFrostedHero ? theme.dangerSoft : 'rgba(244, 63, 94, 0.28)' }]}>
-              <Ionicons name="alert-circle" size={12} color={isFrostedHero ? theme.danger : '#FECDD3'} />
-              <Text style={{ color: isFrostedHero ? theme.danger : '#FFE4E6', fontSize: 11, fontWeight: '700' }}>
-                Over by {masked(fmtShort(overBudgetBy))}
-              </Text>
-            </View>
-          ) : (
-            <View style={[styles.statusBadge, { backgroundColor: heroPillBg }]}>
-              <Ionicons name="checkmark-circle" size={12} color={isFrostedHero ? theme.brand : '#A7F3D0'} />
-              <Text style={{ color: isFrostedHero ? theme.brand : '#ECFDF5', fontSize: 11, fontWeight: '700' }}>
-                {totals.budgetPct}% of budget · {masked(fmtShort(totals.dailySafe))}/day safe
-              </Text>
-            </View>
-          )}
-        </View>
-
-        {/* In / Out / Kept Strip */}
-        <View style={[styles.heroStrip, { backgroundColor: heroStripBg }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.heroStripLabel, { color: heroMuted }]}>In</Text>
-            <Text style={[styles.heroStripVal, { color: heroText }]}>{masked(fmtShort(totals.totalIn))}</Text>
-          </View>
-          <View style={[styles.heroDivider, { backgroundColor: isFrostedHero ? theme.border : 'rgba(255,255,255,0.18)' }]} />
-          <View style={{ flex: 1, paddingLeft: 10 }}>
-            <Text style={[styles.heroStripLabel, { color: heroMuted }]}>Out</Text>
-            <Text style={[styles.heroStripVal, { color: heroText }]}>{masked(fmtShort(totals.totalOut))}</Text>
-          </View>
-          <View style={[styles.heroDivider, { backgroundColor: isFrostedHero ? theme.border : 'rgba(255,255,255,0.18)' }]} />
-          <View style={{ flex: 1, paddingLeft: 10 }}>
-            <Text style={[styles.heroStripLabel, { color: heroMuted }]}>Kept</Text>
-            <Text style={[styles.heroStripVal, { color: heroText }]}>{masked(fmtShort(totals.kept))}</Text>
-          </View>
-        </View>
-      </LinearGradient>
-
-      {/* Repeat from Yesterday (1-tap + Undo) */}
+      {/* 4. Repeat from yesterday (Exact HTML Demo list cards) */}
       {yesterdayTx.length > 0 && (
-        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border, borderRadius: cardRadius }]}>
-          <View style={[styles.rowBetween, { marginBottom: 10 }]}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Ionicons name="refresh-circle-outline" size={18} color={theme.brand} />
-              <Text style={{ fontSize: 13, fontWeight: '800', color: theme.textPrimary }}>Repeat from yesterday</Text>
-            </View>
-            {lastRepeatedId && (
-              <Pressable onPress={undoRepeat} style={[styles.undoPill, { backgroundColor: theme.dangerSoft }]}>
-                <Text style={{ fontSize: 11, fontWeight: '800', color: theme.danger }}>Undo</Text>
-              </Pressable>
-            )}
+        <View>
+          <Text style={[styles.sectionLabel, { color: theme.textPrimary }]}>Repeat from yesterday</Text>
+          <View style={{ gap: 8 }}>
+            {yesterdayTx.map((tx) => {
+              const done = !!repeatedMap[tx.id];
+              return (
+                <View
+                  key={tx.id}
+                  style={[
+                    styles.repeatRowCard,
+                    { backgroundColor: theme.surface, borderColor: theme.border, borderRadius: cardRadius },
+                  ]}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+                    <Pressable
+                      onPress={() => repeatTransaction(tx)}
+                      style={[
+                        styles.repeatBtn,
+                        { backgroundColor: done ? theme.brand : theme.brandSoft },
+                      ]}
+                    >
+                      <Ionicons
+                        name={done ? 'checkmark' : 'refresh-outline'}
+                        size={18}
+                        color={done ? '#FFFFFF' : theme.brand}
+                      />
+                    </Pressable>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 14, fontWeight: '700', color: theme.textPrimary }} numberOfLines={1}>
+                        {tx.title}
+                      </Text>
+                      <Text style={{ fontSize: 12, color: theme.textMuted }} numberOfLines={1}>
+                        {getAccountById(tx.accountId).name}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={{ fontSize: 14, fontWeight: '800', color: theme.textPrimary }}>
+                    {masked(fmtMoney(tx.amount, curOf(tx.accountId)))}
+                  </Text>
+                </View>
+              );
+            })}
           </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            {yesterdayTx.map((tx) => (
-              <Pressable
-                key={tx.id}
-                onPress={() => repeatTransaction(tx)}
-                style={[styles.repeatChip, { backgroundColor: theme.surfaceMuted, borderColor: theme.border }]}
-              >
-                <View>
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: theme.textPrimary }} numberOfLines={1}>
-                    {tx.title}
-                  </Text>
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: theme.brand }}>
-                    {masked(fmtShort(tx.amount, curOf(tx.accountId)))}
-                  </Text>
-                </View>
-                <View style={[styles.plusMini, { backgroundColor: theme.brand }]}>
-                  <Ionicons name="add" size={14} color="#FFFFFF" />
-                </View>
-              </Pressable>
-            ))}
-          </ScrollView>
         </View>
       )}
 
-      {/* Get Started Checklist -> Widget Promo Banner */}
+      {/* 5. Get started checklist OR Home Screen Widget Promo (Exact HTML Demo) */}
       {!getStartedDismissed ? (
-        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border, borderRadius: cardRadius }]}>
-          <View style={[styles.rowBetween, { marginBottom: 10 }]}>
-            <Text style={{ fontSize: 14, fontWeight: '800', color: theme.textPrimary }}>Get started</Text>
+        <View>
+          <View style={[styles.rowBetween, { marginBottom: 8, paddingHorizontal: 2 }]}>
+            <Text style={{ fontSize: 13, fontWeight: '700', color: theme.textPrimary }}>Get started</Text>
             <Pressable
-              onPress={() =>
-                updateRoot((r) => ({ ...r, prefs: { ...r.prefs, getStartedDismissed: true } }))
-              }
+              onPress={() => updateRoot((r) => ({ ...r, prefs: { ...r.prefs, getStartedDismissed: true } }))}
               hitSlop={8}
             >
-              <Ionicons name="close" size={18} color={theme.textMuted} />
+              <Ionicons name="close" size={16} color={theme.textMuted} />
             </Pressable>
           </View>
-          {getStartedSteps.map((st) => (
-            <Pressable key={st.label} onPress={st.onPress} style={styles.checkRow}>
-              <Ionicons
-                name={st.done ? 'checkmark-circle' : 'ellipse-outline'}
-                size={19}
-                color={st.done ? theme.brand : theme.textMuted}
-              />
-              <Text
-                style={{
-                  flex: 1,
-                  fontSize: 13,
-                  fontWeight: '600',
-                  color: st.done ? theme.textMuted : theme.textPrimary,
-                  textDecorationLine: st.done ? 'line-through' : 'none',
-                }}
+          <View
+            style={[
+              styles.groupedCard,
+              { backgroundColor: theme.surface, borderColor: theme.border, borderRadius: cardRadius },
+            ]}
+          >
+            {getStartedItems.map((item, idx) => (
+              <Pressable
+                key={item.label}
+                onPress={() => navigate(item.screen)}
+                style={[
+                  styles.getStartedRow,
+                  idx < getStartedItems.length - 1 && { borderBottomWidth: 1, borderBottomColor: theme.border },
+                ]}
               >
-                {st.label}
-              </Text>
-              <Ionicons name="chevron-forward" size={15} color={theme.textMuted} />
-            </Pressable>
-          ))}
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+                  <View style={[styles.gsIcon, { backgroundColor: theme.brandSoft }]}>
+                    <Ionicons name={item.icon} size={16} color={theme.brand} />
+                  </View>
+                  <Text style={{ fontSize: 13, fontWeight: '600', color: theme.textPrimary }}>{item.label}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={theme.textMuted} />
+              </Pressable>
+            ))}
+          </View>
         </View>
       ) : !widgetPromoDismissed ? (
-        <View style={[styles.card, { backgroundColor: theme.brandSoft, borderColor: theme.border, borderRadius: cardRadius }]}>
-          <View style={styles.rowBetween}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
-              <View style={[styles.bentoIcon, { backgroundColor: theme.brand }]}>
-                <Ionicons name="apps-outline" size={16} color="#FFFFFF" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: theme.textPrimary }}>Home Screen Widgets</Text>
-                <Text style={{ fontSize: 11, color: theme.textSecondary }}>
-                  Customize your overview cards or switch Finora app icons anytime.
-                </Text>
-              </View>
+        <View
+          style={[
+            styles.widgetPromo,
+            { backgroundColor: theme.brandSoft, borderColor: theme.border, borderRadius: cardRadius },
+          ]}
+        >
+          <Pressable
+            onPress={() => updateRoot((r) => ({ ...r, prefs: { ...r.prefs, widgetPromoDismissed: true } }))}
+            style={styles.promoClose}
+            hitSlop={8}
+          >
+            <Ionicons name="close" size={16} color={theme.textMuted} />
+          </Pressable>
+          <LinearGradient colors={[theme.brand, theme.brandDark]} style={styles.miniWidgetMock}>
+            <View>
+              <Text style={{ fontSize: 8, color: 'rgba(255,255,255,0.8)' }}>Balance</Text>
+              <Text style={{ fontSize: 11, fontWeight: '800', color: '#FFFFFF' }}>
+                {masked(fmtShort(totals.totalBalance))}
+              </Text>
             </View>
+            <View style={styles.miniWidgetPlus}>
+              <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>+</Text>
+            </View>
+          </LinearGradient>
+          <View style={{ flex: 1, paddingRight: 16 }}>
+            <Text style={{ fontSize: 12, fontWeight: '800', color: theme.textPrimary, lineHeight: 17 }}>
+              See your balance on your Home Screen
+            </Text>
             <Pressable
-              onPress={() =>
-                updateRoot((r) => ({ ...r, prefs: { ...r.prefs, widgetPromoDismissed: true } }))
-              }
-              hitSlop={8}
+              onPress={() => navigate('widgets-gallery')}
+              style={[styles.addWidgetBtn, { backgroundColor: theme.brand }]}
             >
-              <Ionicons name="close" size={18} color={theme.textMuted} />
+              <Ionicons name="add" size={14} color="#FFFFFF" />
+              <Text style={{ fontSize: 11, fontWeight: '700', color: '#FFFFFF' }}>Add widget</Text>
             </Pressable>
           </View>
         </View>
       ) : null}
 
-      {/* Overview Bento Grid */}
-      <View style={styles.rowBetween}>
-        <Text style={{ fontSize: 15, fontWeight: '800', color: theme.textPrimary }}>Overview</Text>
-        <Pressable onPress={() => setCustomizeOpen(true)}>
-          <Text style={{ fontSize: 12, fontWeight: '700', color: theme.brand }}>Customize cards</Text>
-        </Pressable>
+      {/* 6. Overview Bento Grid (Exact HTML Demo Visual Cards) */}
+      <View>
+        <View style={[styles.rowBetween, { marginBottom: 10, paddingHorizontal: 2 }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Text style={{ fontSize: 13.5, fontWeight: '800', color: theme.textPrimary }}>Overview</Text>
+            <View style={[styles.styleChip, { backgroundColor: theme.brandSoft }]}>
+              <Text style={{ fontSize: 10, fontWeight: '700', color: theme.brand }}>
+                {phase2.homeLayout.overviewStyle}
+              </Text>
+            </View>
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Pressable onPress={() => navigate('home-layout')}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: theme.textMuted }}>Layout</Text>
+            </Pressable>
+            <Pressable onPress={() => setCustomizeOpen(true)}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: theme.brand }}>Customize</Text>
+            </Pressable>
+          </View>
+        </View>
+
+        <HomeOverviewBento
+          overviewStyle={phase2.homeLayout.overviewStyle}
+          cardRadius={cardRadius}
+          profile={profile}
+          totals={totals}
+          monthLabel={currentMonthLabel}
+          monthShort={monthShort}
+          activeAccountsCount={activeAccounts.length}
+          openLendCount={openLendCount}
+          topCat={topCat}
+          vsLastMonthPct={periodAnalytics.vsLastMonthPct}
+          lastMonthExp={periodAnalytics.lastMonthExp}
+          thisWeekExp={periodAnalytics.thisWeek}
+          last30Exp={periodAnalytics.last30}
+          projectedMonthEnd={periodAnalytics.projectedMonthEnd}
+          isWidgetOn={isWidgetOn}
+          masked={masked}
+          fmtShort={fmtShort}
+          curOf={curOf}
+          navigate={navigate}
+          onRunTemplate={(tp) => {
+            const err = logSaved(tp, 'Logged from template', []);
+            showToast(err || `Logged ${tp.title}`);
+          }}
+          onAddTemplate={() => navigate('recurring')}
+        />
       </View>
 
-      <View style={styles.bentoGrid}>
-        {renderBentoCard('safeDay', 'Safe to Spend', masked(fmtShort(totals.dailySafe)), `${totals.daysLeft}d left in cycle`, 'shield-checkmark-outline', 'budget', theme.brand)}
-        {renderBentoCard('netWorth', 'Net Worth', masked(fmtShort(totals.netWorth)), `Assets ${masked(fmtShort(totals.assetsTotal))}`, 'trending-up-outline', 'networth')}
-        {renderBentoCard('accountsCard', 'Accounts', `${activeAccounts.length} active`, masked(fmtShort(totals.totalBalance)), 'card-outline', 'accounts')}
-        {renderBentoCard('reportsCard', 'Reports', `${totals.savingsRate}% saved`, `${totals.expenseCount} expenses`, 'pie-chart-outline', 'reports')}
-        {renderBentoCard('budgetsCard', 'Budgets', `${totals.budgetPct}% used`, masked(fmtShort(totals.monthlyRemaining)) + ' left', 'wallet-outline', 'budget')}
-        {renderBentoCard('goals', 'Goals', `${profile.goals.length} active`, 'Savings milestones', 'flag-outline', 'goals')}
-        {renderBentoCard('lendBorrow', 'Lend & Borrow', `${openCount} open`, 'Track IOUs', 'people-outline', 'lendborrow')}
-        {renderBentoCard('habits', 'Spending Habits', `${totals.habitsScore}/100`, 'Health score', 'pulse-outline', 'reports', theme.brand)}
-        {renderBentoCard('calendar', 'Calendar', `${totals.activeDays.size} active days`, `of ${totals.monthDays} days`, 'calendar-outline', 'reports')}
-        {renderBentoCard('labels', 'Labels', `${profile.labels.length} tags`, 'Filter by #tag', 'pricetag-outline', 'search')}
-        {renderBentoCard('assetsCard', 'Assets', masked(fmtShort(totals.assetsTotal)), `${profile.assets.length} holdings`, 'diamond-outline', 'networth')}
-        {renderBentoCard('loansCard', 'Loans & EMIs', masked(fmtShort(totals.loansTotal)), `${profile.loans.length} active`, 'calculator-outline', 'networth', theme.danger)}
-        {renderBentoCard('billSplitter', 'Bill Splitter', 'Split evenly', 'Friends & trips', 'git-branch-outline', 'split')}
-        {renderBentoCard('recurringCard', 'Recurring', `${profile.recurring.length} bills`, 'Subscriptions', 'repeat-outline', 'recurring')}
-        {renderBentoCard('analyticsCard', 'Analytics', masked(fmtShort(totals.avgDaily)), 'Avg daily spend', 'bar-chart-outline', 'reports')}
-        {renderBentoCard('categoriesCard', 'Top Category', bd.items[0]?.name || 'None', bd.items[0] ? `${bd.items[0].pct}% of spend` : 'No expenses', 'layers-outline', 'reports')}
-        {renderBentoCard('weekVsLast', 'This Week vs Last', masked(fmtShort(periodAnalytics.thisWeek)), `Last wk ${masked(fmtShort(periodAnalytics.lastWeek))}`, 'swap-vertical-outline', 'reports')}
-        {renderBentoCard('last30Days', 'Last 30 Days', masked(fmtShort(periodAnalytics.last30)), 'Rolling spend', 'time-outline', 'reports')}
-        {renderBentoCard('placesCard', 'Places', `${bd.items.length} spots`, 'By merchant', 'location-outline', 'search')}
-        {renderBentoCard('peopleCard', 'People', `${profile.lendBorrow.length} contacts`, 'Shared ledger', 'person-outline', 'lendborrow')}
-        {renderBentoCard('trendCard', 'Monthly Trend', masked(fmtShort(totals.kept)), 'Net cashflow', 'analytics-outline', 'reports')}
-      </View>
+      {/* 7. Recent Transactions (Exact HTML Demo pill "See all") */}
+      <View>
+        <View style={[styles.rowBetween, { marginBottom: 10, paddingHorizontal: 2 }]}>
+          <Text style={{ fontSize: 14, fontWeight: '800', color: theme.textPrimary }}>Recent transactions</Text>
+          <Pressable
+            onPress={() => navigate('search')}
+            style={[styles.seeAllPill, { backgroundColor: theme.brandSoft }]}
+          >
+            <Text style={{ fontSize: 11.5, fontWeight: '700', color: theme.brand }}>See all</Text>
+          </Pressable>
+        </View>
 
-      {/* Quick Templates Strip */}
-      {isWidgetOn('templates') && profile.templates.length > 0 && (
-        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border, borderRadius: cardRadius }]}>
-          <Text style={{ fontSize: 13, fontWeight: '800', color: theme.textPrimary, marginBottom: 10 }}>
-            1-Tap Templates
-          </Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            {profile.templates.map((tpl) => (
-              <Pressable
-                key={tpl.id}
-                onPress={() => {
-                  const err = logSaved(tpl, 'Logged from template', []);
-                  showToast(err || `Logged ${tpl.title}`);
-                }}
-                style={[styles.tplChip, { backgroundColor: theme.brandSoft }]}
-              >
-                <Ionicons name="flash" size={13} color={theme.brand} />
-                <Text style={{ fontSize: 12, fontWeight: '700', color: theme.brand }}>
-                  {tpl.title} · {fmtShort(tpl.amount, curOf(tpl.accountId))}
-                </Text>
-              </Pressable>
+        {filteredTx.length === 0 ? (
+          <View
+            style={[
+              styles.groupedCard,
+              {
+                backgroundColor: theme.surface,
+                borderColor: theme.border,
+                borderRadius: cardRadius,
+                alignItems: 'center',
+                paddingVertical: 24,
+              },
+            ]}
+          >
+            <Ionicons name="receipt-outline" size={26} color={theme.textMuted} />
+            <Text style={{ fontSize: 13, fontWeight: '700', color: theme.textPrimary, marginTop: 8 }}>
+              No transactions this period
+            </Text>
+            <Text style={{ fontSize: 11, color: theme.textMuted, marginTop: 2 }}>
+              Tap the + button below to add your first entry
+            </Text>
+          </View>
+        ) : (
+          <View>
+            {filteredTx.slice(0, 5).map((tx) => (
+              <TxRow key={tx.id} tx={tx} onPress={() => onSelectTx(tx)} />
             ))}
-          </ScrollView>
-        </View>
-      )}
-
-      {/* Recent Transactions */}
-      <View style={styles.rowBetween}>
-        <Text style={{ fontSize: 15, fontWeight: '800', color: theme.textPrimary }}>Recent transactions</Text>
-        <Pressable onPress={() => navigate('search')}>
-          <Text style={{ fontSize: 12, fontWeight: '700', color: theme.brand }}>See all ›</Text>
-        </Pressable>
+          </View>
+        )}
       </View>
-
-      {filteredTx.length === 0 ? (
-        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border, borderRadius: cardRadius, alignItems: 'center', paddingVertical: 24 }]}>
-          <Ionicons name="receipt-outline" size={28} color={theme.textMuted} />
-          <Text style={{ fontSize: 13, fontWeight: '700', color: theme.textPrimary, marginTop: 8 }}>
-            No transactions this period
-          </Text>
-          <Text style={{ fontSize: 11, color: theme.textMuted, marginTop: 2 }}>
-            Tap the + button below to add your first entry
-          </Text>
-        </View>
-      ) : (
-        <View style={{ gap: 10 }}>
-          {filteredTx.slice(0, 6).map((tx) => (
-            <TxRow key={tx.id} tx={tx} onPress={() => onSelectTx(tx)} />
-          ))}
-        </View>
-      )}
 
       {/* Period Modal */}
       <BottomSheetModal visible={monthModal} title="Select Period" onClose={() => setMonthModal(false)}>
-        {getMonthOptions(profile.transactions).map((m) => (
+        {monthOptions.map((m) => (
           <Pressable
             key={m.id}
             onPress={() => {
@@ -606,7 +546,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenProfile, onSelectT
         ))}
       </BottomSheetModal>
 
-      {/* Total Balance Breakdown Sheet (By account / By currency) */}
+      {/* Total Balance Breakdown Sheet */}
       <BottomSheetModal visible={balanceSheet} title="Total Balance Breakdown" onClose={() => setBalanceSheet(false)}>
         <View style={[styles.segBar, { backgroundColor: theme.surfaceMuted, marginBottom: 12 }]}>
           {(['account', 'currency'] as const).map((t) => (
@@ -670,7 +610,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenProfile, onSelectT
         )}
       </BottomSheetModal>
 
-      {/* Customize Overview Bento Cards Sheet */}
+      {/* Customize Overview Cards Sheet */}
       <BottomSheetModal visible={customizeOpen} title="Customize Overview" onClose={() => setCustomizeOpen(false)}>
         <ScrollView style={{ maxHeight: 380 }}>
           {OVERVIEW_WIDGET_META.map((w) => (
@@ -692,53 +632,82 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenProfile, onSelectT
           ))}
         </ScrollView>
       </BottomSheetModal>
-
     </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  brandLogo: { width: 34, height: 34, borderRadius: 10 },
-  newPill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
-  iconCircle: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  avatarBtn: { width: 36, height: 36, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  inlineLink: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  heroCard: { padding: 18 },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  heroPill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(255,255,255,0.18)', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
-  heroEye: { width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
-  heroBalance: { color: '#FFFFFF', fontSize: 31, fontWeight: '900', marginTop: 8, letterSpacing: -0.5 },
-  statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
-  heroStrip: {
+  brandLogo: { width: 36, height: 36, borderRadius: 12 },
+  newPill: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999 },
+  iconBoxBtn: { width: 36, height: 36, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  avatarBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  ambientPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.18)',
-    borderRadius: 14,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    marginTop: 14,
-  },
-  heroStripLabel: { color: 'rgba(255,255,255,0.72)', fontSize: 10, fontWeight: '600' },
-  heroStripVal: { color: '#FFFFFF', fontSize: 13, fontWeight: '800', marginTop: 2 },
-  heroDivider: { width: 1, height: 24, backgroundColor: 'rgba(255,255,255,0.18)' },
-  card: { padding: 14, borderWidth: 1 },
-  undoPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
-  repeatChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 14,
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
     borderWidth: 1,
   },
-  plusMini: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
-  bentoGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10 },
-  bentoCard: { width: '48.3%', padding: 14, borderWidth: 1 },
-  bentoIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  tplChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
+  inlineLink: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  sectionLabel: { fontSize: 13, fontWeight: '700', marginBottom: 8, paddingHorizontal: 2 },
+  repeatRowCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 12,
+    borderWidth: 1,
+  },
+  repeatBtn: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  groupedCard: { borderWidth: 1, overflow: 'hidden' },
+  getStartedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  gsIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  widgetPromo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderWidth: 1,
+    position: 'relative',
+  },
+  promoClose: { position: 'absolute', top: 10, right: 10, padding: 4 },
+  miniWidgetMock: {
+    width: 94,
+    borderRadius: 16,
+    padding: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  miniWidgetPlus: {
+    width: 24,
+    height: 24,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addWidgetBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 4,
+    marginTop: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  styleChip: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
+  seeAllPill: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999 },
   sheetOpt: { padding: 14, borderRadius: 14, marginBottom: 8 },
   segBar: { flexDirection: 'row', padding: 4, borderRadius: 14, gap: 4 },
   segBtn: { flex: 1, paddingVertical: 9, borderRadius: 10, alignItems: 'center' },
