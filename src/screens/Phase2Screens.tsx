@@ -16,6 +16,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../context/ThemeContext';
 import { useFinora } from '../context/FinoraContext';
 import { CURRENCIES } from '../theme/colors';
+import { FinoraNative } from '../../modules/finora-native';
 import {
   AMBIENT_THEMES,
   ICON_SHAPES,
@@ -389,19 +390,34 @@ export const Phase2Screens: React.FC = () => {
                 </View>
                 <TouchableOpacity
                   onPress={() => {
+                    const nativeKind =
+                      w.id === 'quick-add'
+                        ? 'quick-add'
+                        : w.id === 'recent-tx' || w.id === 'upcoming-tx'
+                          ? 'recent-tx'
+                          : w.id === 'account-widget'
+                            ? 'account'
+                            : 'financial-summary';
+                    const pinned = FinoraNative.pinWidget(nativeKind);
                     updatePhase2((p) => ({
                       ...p,
-                      addedWidgets: { ...p.addedWidgets, [w.id]: !added },
+                      addedWidgets: { ...p.addedWidgets, [w.id]: true },
                     }));
-                    showToast(!added ? `${w.name} pinned` : `${w.name} removed`);
+                    if (pinned) {
+                      showToast(`Confirm "${w.name}" on your home screen`);
+                    } else if (!FinoraNative.available) {
+                      showToast('Install the Android APK to pin native home widgets');
+                    } else {
+                      showToast('Long-press your home screen -> Widgets -> Finora');
+                    }
                   }}
                   style={[
                     styles.pillBadge,
-                    { backgroundColor: added ? theme.brandSoft : theme.brand, paddingVertical: 7, paddingHorizontal: 12 },
+                    { backgroundColor: theme.brand, paddingVertical: 7, paddingHorizontal: 12 },
                   ]}
                 >
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: added ? theme.brand : '#FFF' }}>
-                    {added ? 'Added ✓' : '+ Add widget'}
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#FFF' }}>
+                    {added ? '+ Pin again' : '+ Add widget'}
                   </Text>
                 </TouchableOpacity>
               </View>

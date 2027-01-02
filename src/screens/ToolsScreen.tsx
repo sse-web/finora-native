@@ -26,7 +26,8 @@ import { BottomSheetModal } from '../components/BottomSheetModal';
 import { DonutSvg } from '../components/SvgCharts';
 import { decryptBackup, encryptBackup, isEncryptedBackup, MIN_PASSPHRASE } from '../services/backupCrypto';
 import { readCsv } from '../services/csv';
-import { checkForUpdates } from '../services/updater';
+import { openUpdateModal } from '../services/updater';
+import { UpdateBanner } from '../components/UpdateModal';
 import { resolveAmbientEffect } from '../services/weatherAmbient';
 import type { ScreenName, Transaction } from '../types';
 
@@ -1734,15 +1735,9 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx, onOpenProf
           />
           <SettingsNavRow
             icon="cloud-download-outline"
-            title={checkingUpdate ? 'Checking for updates...' : 'Check for Updates'}
-            sub="SSE Differential Updater"
-            onPress={async () => {
-              setCheckingUpdate(true);
-              const res = await checkForUpdates();
-              setCheckingUpdate(false);
-              if (res) showToast(`Update v${res.version} available!`);
-              else showToast('Finora is up to date');
-            }}
+            title="Check for Updates"
+            sub="In-app differential & full APK updater"
+            onPress={() => openUpdateModal(true)}
           />
           <SettingsNavRow
             icon="chatbubble-ellipses-outline"
@@ -1765,6 +1760,7 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx, onOpenProf
           />
         </View>
 
+        <UpdateBanner />
         {/* 5. About, Changelog & Legal (Dedicated In-App Pages) */}
         <SectionLabel text="About & Legal" />
         <View

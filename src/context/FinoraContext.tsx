@@ -6,6 +6,7 @@ import { validateBackup } from '../services/validateBackup';
 import { detectCityAndWeather, fetchLiveWeatherForCity } from '../services/weatherAmbient';
 import { writeAutoBackupFile } from '../services/autoBackup';
 import { fetchLiveExchangeRates } from '../services/exchangeRates';
+import { FinoraNative } from '../../modules/finora-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   ACCOUNT_COLORS,
@@ -390,7 +391,7 @@ interface FinoraContextValue {
     items: { name: string; amount: number; pct: number; meta: CategoryMeta }[];
   };
   openEditTx: (tx: Transaction) => void;
-  openNewTx: (type?: 'expense' | 'income' | 'transfer') => void;
+  openNewTx: (type?: 'expense' | 'income' | 'transfer', accountId?: string) => void;
   restoreRecovery: () => Promise<boolean>;
   clearAllData: () => Promise<boolean>;
   importBackupJson: (jsonStr: string) => Promise<boolean>;
@@ -886,8 +887,9 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   const openNewTx = useCallback(
-    (type: 'expense' | 'income' | 'transfer' = 'expense') => {
-      const defAcc = profile.accounts.find((a) => a.isDefault && !a.archived) || profile.accounts.find((a) => !a.archived) || profile.accounts[0];
+    (type: 'expense' | 'income' | 'transfer' = 'expense', preferredAccountId?: string) => {
+      const preferred = preferredAccountId ? profile.accounts.find((a) => a.id === preferredAccountId && !a.archived) : undefined;
+      const defAcc = preferred || profile.accounts.find((a) => a.isDefault && !a.archived) || profile.accounts.find((a) => !a.archived) || profile.accounts[0];
       const secondAcc = profile.accounts.find((a) => !a.archived && a.id !== defAcc.id) || defAcc;
       const draft: AddTxDraft = {
         type,
@@ -1071,6 +1073,37 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, [loadState, root.profiles, root.backupSettings.autoBackupEnabled, root.backupSettings.autoFolderUri, root.backupSettings.autoFileUri, root, updateRoot]);
 
 
+
+  // Push live balance, primary account, and recent transactions to Android Home Screen Widgets
+  useEffect(() => {
+    if (loadState !== 'ready' || !FinoraNative.available) return;
+    const hide = root.hideBalance || phase2.labs.hideWidgetAmounts;
+    const totals = getTotals();
+    const defAcc =
+      profile.accounts.find((a) => a.isDefault && !a.archived) ||
+      profile.accounts.find((a) => !a.archived) ||
+      profile.accounts[0];
+    const defStats = defAcc ? getAccountStats(defAcc) : { balance: 0 };
+    const recent = [...profile.transactions].sort(byNewest).slice(0, 2);
+    const fmtTx = (t?: Transaction) => {
+      if (!t) return '';
+      if (hide) return '••••';
+      const sign = t.type === 'income' ? '+' : t.type === 'expense' ? '-' : '';
+      return `${sign}${fmtMoney(t.amount, curOf(t.accountId))}`;
+    };
+    FinoraNative.updateWidgets(
+      JSON.stringify({
+        balanceLabel: `${profile.name} · Balance`,
+        balance: hide ? '••••••' : fmtMoney(totals.totalBalance),
+        r1Title: recent[0] ? recent[0].title || recent[0].category : 'No transactions yet',
+        r1Amt: fmtTx(recent[0]),
+        r2Title: recent[1] ? recent[1].title || recent[1].category : '',
+        r2Amt: fmtTx(recent[1]),
+        accountName: defAcc ? defAcc.name : 'Main Account',
+        accountBalance: hide ? '••••••' : fmtMoney(defStats.balance, defAcc ? curOf(defAcc.id) : profile.currencyCode),
+      })
+    );
+  }, [loadState, root.hideBalance, phase2.labs.hideWidgetAmounts, profile, getTotals, getAccountStats, fmtMoney, curOf]);
 
   const restoreFromError = () =>
     Alert.alert('Restore recovery copy?', 'It replaces the data that could not be loaded. A copy of that data is kept on this device.', [

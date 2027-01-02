@@ -1,5 +1,8 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import * as FileSystem from 'expo-file-system';
+import { Asset } from 'expo-asset';
+import type { ImageSourcePropType } from 'react-native';
 import type { Transaction } from '../types';
 
 export interface StatementPdfInput {
@@ -11,6 +14,7 @@ export interface StatementPdfInput {
   totalIn: string;
   totalOut: string;
   netAmount: string;
+  appIconDataUri?: string;
   transactions: {
     id: string;
     date: string;
@@ -35,6 +39,28 @@ function escapeHtml(s: string): string {
     .replace(/"/g, '&quot;');
 }
 
+/**
+ * Resolves the user's currently selected Finora app icon asset (require(...))
+ * into an inline base64 data URI so the exported PDF always displays the latest
+ * Finora app icon instead of a hardcoded placeholder badge.
+ */
+export async function resolveAppIconDataUri(iconSource: ImageSourcePropType): Promise<string | undefined> {
+  try {
+    if (typeof iconSource !== 'number') return undefined;
+    const asset = Asset.fromModule(iconSource);
+    await asset.downloadAsync();
+    const uri = asset.localUri || asset.uri;
+    if (!uri) return undefined;
+    const b64 = await FileSystem.readAsStringAsync(uri, {
+      encoding: FileSystem.EncodingType.Base64,
+    });
+    if (!b64) return undefined;
+    return `data:image/png;base64,${b64}`;
+  } catch {
+    return undefined;
+  }
+}
+
 export function buildStatementHtml(data: StatementPdfInput): string {
   const groups = new Map<
     string,
@@ -53,6 +79,10 @@ export function buildStatementHtml(data: StatementPdfInput): string {
     existing.rows.push(row);
     groups.set(row.monthKey, existing);
   }
+
+  const brandIconHtml = data.appIconDataUri
+    ? `<img class="brand-icon" src="${data.appIconDataUri}" alt="Finora" />`
+    : `<div class="brand-badge">F</div>`;
 
   const sectionsHtml =
     groups.size === 0
@@ -108,7 +138,8 @@ export function buildStatementHtml(data: StatementPdfInput): string {
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #0F172A; margin: 0; padding: 0; }
     .top { display: flex; justify-content: space-between; align-items: center; padding-bottom: 14px; border-bottom: 1.5px solid #0F172A; }
     .brand { display: flex; align-items: center; gap: 10px; }
-    .brand-badge { width: 32px; height: 32px; border-radius: 9px; background: #0F7653; color: #FFFFFF; font-weight: 900; font-size: 18px; display: flex; align-items: center; justify-content: center; }
+    .brand-icon { width: 34px; height: 34px; border-radius: 9px; object-fit: cover; display: block; }
+    .brand-badge { width: 34px; height: 34px; border-radius: 9px; background: #0F7653; color: #FFFFFF; font-weight: 900; font-size: 18px; display: flex; align-items: center; justify-content: center; }
     .brand-name { font-size: 20px; font-weight: 800; color: #0F172A; }
     .doc-title { text-align: right; }
     .doc-title h1 { margin: 0; font-size: 20px; font-weight: 800; }
@@ -135,7 +166,7 @@ export function buildStatementHtml(data: StatementPdfInput): string {
 <body>
   <div class="top">
     <div class="brand">
-      <div class="brand-badge">F</div>
+      ${brandIconHtml}
       <div class="brand-name">Finora</div>
     </div>
     <div class="doc-title">
@@ -188,8 +219,13 @@ export function buildStatementHtml(data: StatementPdfInput): string {
 </html>`;
 }
 
-export async function exportStatementPdf(data: StatementPdfInput): Promise<boolean> {
-  const html = buildStatementHtml(data);
+export async function exportStatementPdf(
+  data: StatementPdfInput,
+  iconSource?: ImageSourcePropType
+): Promise<boolean> {
+  const appIconDataUri =
+    data.appIconDataUri || (iconSource ? await resolveAppIconDataUri(iconSource) : undefined);
+  const html = buildStatementHtml({ ...data, appIconDataUri });
   const { uri } = await Print.printToFileAsync({ html });
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(uri, {

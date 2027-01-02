@@ -129,7 +129,7 @@ export const StatementModal: React.FC<StatementModalProps> = ({
   const handleExportPdf = async () => {
     setExporting(true);
     try {
-      await exportStatementPdf(statementData);
+      await exportStatementPdf(statementData, iconSource);
       showToast('PDF statement exported');
     } catch {
       showToast('Could not generate PDF');

@@ -73,7 +73,8 @@ export type ScreenName =
   | 'changelog'
   | 'terms-of-use'
   | 'licenses'
-  | 'more-apps';
+  | 'more-apps'
+  | 'edit-profile';
 
 export interface CurrencyMeta {
   code: string;
@@ -299,6 +300,7 @@ export interface Phase2Config {
 export interface ProfileData {
   id: string;
   name: string;
+  avatarShape?: string;
   currencyCode: string;
   paydayMode: string;
   monthlyBudget: number;

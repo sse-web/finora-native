@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   Alert,
   BackHandler,
+  Linking,
   StyleSheet,
   Text,
   TextInput,
@@ -24,12 +25,15 @@ import { CustomizeScreen } from '../screens/CustomizeScreen';
 import { Phase2Screens, ALL_PROFILE_SHORTCUTS } from '../screens/Phase2Screens';
 import { MoreAppsScreen } from '../screens/settings/MoreAppsScreen';
 import { ExchangeRatesScreen } from '../screens/settings/ExchangeRatesScreen';
+import { EditProfileScreen, getAvatarRadius } from '../screens/settings/EditProfileScreen';
 import { CurrencyConverterScreen } from '../screens/tools/CurrencyConverterScreen';
 import { BackupScreen } from '../screens/tools/BackupScreen';
 import { BottomNav } from '../components/BottomNav';
 import { BottomSheetModal } from '../components/BottomSheetModal';
 import { Toast } from '../components/Toast';
 import { AmbientOverlay } from '../components/AmbientOverlay';
+import { UpdateModal } from '../components/UpdateModal';
+import { startUpdates } from '../services/updater';
 import type { ScreenName, ThemeMode, Transaction } from '../types';
 
 const TAB_SCREENS: ScreenName[] = ['home', 'accounts', 'reports', 'search'];
@@ -55,8 +59,6 @@ const PHASE2_SCREENS: ScreenName[] = [
   'terms-of-use',
   'licenses',
 ];
-
-const LEGAL_SUBS: ScreenName[] = ['privacy-policy', 'terms-of-use', 'licenses'];
 
 function sheetBadgeRadius(shape: string, size: number): number {
   if (shape === 'Circle') return size / 2;
@@ -88,6 +90,7 @@ export const AppNavigator: React.FC = () => {
   } = useFinora();
 
   const [profileSheetOpen, setProfileSheetOpen] = useState(false);
+  const [profilesExpanded, setProfilesExpanded] = useState(false);
   const [addingProfile, setAddingProfile] = useState(false);
   const [newProfileName, setNewProfileName] = useState('');
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
@@ -98,6 +101,25 @@ export const AppNavigator: React.FC = () => {
       ? phase2.navBar.destinations
       : TAB_SCREENS;
   const showBottomBar = TAB_SCREENS.includes(screen) || activeTabs.includes(screen);
+
+  // Start background differential update checks
+  useEffect(() => startUpdates(), []);
+
+  // Handle Android Home Screen Widget deep links (sse.world.finora://widget?action=...)
+  useEffect(() => {
+    const handleWidgetUrl = (url: string | null) => {
+      if (!url || !url.includes('widget')) return;
+      const match = url.match(/[?&]action=([^&]+)/);
+      const action = match ? decodeURIComponent(match[1]) : 'open';
+      if (action === 'add-expense') openNewTx('expense');
+      else if (action === 'add-income') openNewTx('income');
+      else if (action === 'accounts') navigate('accounts');
+      else navigate('home');
+    };
+    Linking.getInitialURL().then(handleWidgetUrl).catch(() => {});
+    const sub = Linking.addEventListener('url', (e) => handleWidgetUrl(e.url));
+    return () => sub.remove();
+  }, [openNewTx, navigate]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -116,6 +138,7 @@ export const AppNavigator: React.FC = () => {
   }, [screen, selectedTx, profileSheetOpen, goBack]);
 
   const renderScreen = () => {
+    if (screen === 'edit-profile') return <EditProfileScreen />;
     if (screen === 'more-apps') return <MoreAppsScreen />;
     if (screen === 'exchange-rates') return <ExchangeRatesScreen />;
     if (screen === 'converter') return <CurrencyConverterScreen />;
@@ -157,6 +180,7 @@ export const AppNavigator: React.FC = () => {
     }));
     setNewProfileName('');
     setAddingProfile(false);
+    setProfilesExpanded(false);
     setProfileSheetOpen(false);
     showToast(`Switched to ${trimmed}`);
   };
@@ -246,58 +270,137 @@ export const AppNavigator: React.FC = () => {
         </>
       )}
 
-      {/* Profile & Shortcuts Sheet */}
+      {/* Profile & Shortcuts Sheet (Expandable Profile Switcher + Edit Profile Pencil) */}
       <BottomSheetModal
         visible={profileSheetOpen}
         title="Profile & Shortcuts"
         onClose={() => {
           setProfileSheetOpen(false);
           setAddingProfile(false);
+          setProfilesExpanded(false);
         }}
       >
-        <View style={[styles.profileCard, { backgroundColor: theme.surfaceMuted }]}>
-          <View style={[styles.avatar, { backgroundColor: theme.brand }]}>
-            <Text style={{ color: '#FFF', fontWeight: '800', fontSize: 18 }}>
-              {profile.name.slice(0, 2).toUpperCase()}
-            </Text>
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 16, fontWeight: '800', color: theme.textPrimary }}>{profile.name}</Text>
-            <Text style={{ fontSize: 12, color: theme.textSecondary }}>
-              {currency.name} · {currency.code}
-            </Text>
-          </View>
-          <TouchableOpacity
-            onPress={() => setAddingProfile((v) => !v)}
-            style={[styles.smallPill, { backgroundColor: theme.brandSoft }]}
-          >
-            <Text style={{ color: theme.brand, fontWeight: '700', fontSize: 12 }}>+ Profile</Text>
-          </TouchableOpacity>
-        </View>
+        <View style={[styles.profileBlock, { backgroundColor: theme.surfaceMuted }]}>
+          <View style={styles.profileCard}>
+            <TouchableOpacity
+              onPress={() => {
+                setProfileSheetOpen(false);
+                navigate('edit-profile');
+              }}
+              style={[
+                styles.avatar,
+                {
+                  backgroundColor: theme.brand,
+                  borderRadius: getAvatarRadius(profile.avatarShape, 46),
+                },
+              ]}
+            >
+              <Text style={{ color: '#FFF', fontWeight: '800', fontSize: 18 }}>
+                {profile.name.slice(0, 2).toUpperCase()}
+              </Text>
+              <View style={[styles.avatarPencil, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                <Ionicons name="pencil" size={9} color={theme.textPrimary} />
+              </View>
+            </TouchableOpacity>
 
-        {root.profiles.length > 1 && (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
-            {root.profiles.map((p) => (
+            <TouchableOpacity
+              onPress={() => setProfilesExpanded((v) => !v)}
+              style={{ flex: 1 }}
+              activeOpacity={0.75}
+            >
+              <Text style={{ fontSize: 16, fontWeight: '800', color: theme.textPrimary }}>{profile.name}</Text>
+              <Text style={{ fontSize: 12, color: theme.textSecondary }}>
+                {currency.name} · {currency.code}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => {
+                setProfileSheetOpen(false);
+                navigate('edit-profile');
+              }}
+              style={[styles.iconCircle, { backgroundColor: theme.surface }]}
+              accessibilityLabel="Edit profile"
+            >
+              <Ionicons name="create-outline" size={16} color={theme.brand} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => setProfilesExpanded((v) => !v)}
+              style={[styles.iconCircle, { backgroundColor: theme.surface }]}
+              accessibilityLabel="Toggle profiles"
+            >
+              <Ionicons name={profilesExpanded ? 'chevron-up' : 'chevron-down'} size={17} color={theme.textPrimary} />
+            </TouchableOpacity>
+          </View>
+
+          {profilesExpanded && (
+            <View style={[styles.expandedProfiles, { borderTopColor: theme.border }]}>
+              {root.profiles.map((p) => {
+                const active = p.id === profile.id;
+                return (
+                  <TouchableOpacity
+                    key={p.id}
+                    onPress={() => {
+                      updateRoot((r) => ({
+                        ...r,
+                        activeProfileId: p.id,
+                        selectedAccountId: p.accounts[0]?.id || '',
+                      }));
+                      showToast(`Switched to ${p.name}`);
+                    }}
+                    style={[
+                      styles.profileSwitchRow,
+                      { backgroundColor: active ? theme.brandSoft : 'transparent' },
+                    ]}
+                  >
+                    <View
+                      style={{
+                        width: 30,
+                        height: 30,
+                        borderRadius: getAvatarRadius(p.avatarShape, 30),
+                        backgroundColor: active ? theme.brand : theme.surface,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: '800', color: active ? '#FFF' : theme.textPrimary }}>
+                        {p.name.slice(0, 2).toUpperCase()}
+                      </Text>
+                    </View>
+                    <Text style={{ flex: 1, fontSize: 13.5, fontWeight: '700', color: theme.textPrimary }}>
+                      {p.name}
+                    </Text>
+                    {active && <Ionicons name="checkmark-circle" size={18} color={theme.brand} />}
+                  </TouchableOpacity>
+                );
+              })}
+
               <TouchableOpacity
-                key={p.id}
-                onPress={() => {
-                  updateRoot((r) => ({ ...r, activeProfileId: p.id }));
-                  showToast(`Switched to ${p.name}`);
-                }}
-                style={[
-                  styles.smallPill,
-                  {
-                    backgroundColor: p.id === profile.id ? theme.brand : theme.surfaceMuted,
-                  },
-                ]}
+                onPress={() => setAddingProfile((v) => !v)}
+                style={styles.profileActionRow}
               >
-                <Text style={{ color: p.id === profile.id ? '#FFF' : theme.textPrimary, fontWeight: '700', fontSize: 12 }}>
-                  {p.name}
+                <Ionicons name="person-add-outline" size={17} color={theme.brand} />
+                <Text style={{ fontSize: 13, fontWeight: '700', color: theme.textPrimary }}>
+                  Add another profile
                 </Text>
               </TouchableOpacity>
-            ))}
-          </View>
-        )}
+
+              <TouchableOpacity
+                onPress={() => {
+                  setProfileSheetOpen(false);
+                  navigate('edit-profile');
+                }}
+                style={styles.profileActionRow}
+              >
+                <Ionicons name="people-outline" size={17} color={theme.textSecondary} />
+                <Text style={{ fontSize: 13, fontWeight: '700', color: theme.textSecondary }}>
+                  Manage profiles on this device
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
 
         {addingProfile && (
           <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
@@ -519,6 +622,7 @@ export const AppNavigator: React.FC = () => {
         )}
       </BottomSheetModal>
 
+      <UpdateModal />
       <Toast message={toastMsg} />
     </SafeAreaView>
   );
@@ -540,20 +644,60 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
   },
+  profileBlock: {
+    borderRadius: 18,
+    marginBottom: 12,
+    overflow: 'hidden',
+  },
   profileCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    padding: 14,
-    borderRadius: 18,
-    marginBottom: 12,
+    gap: 10,
+    padding: 12,
   },
   avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 16,
+    width: 46,
+    height: 46,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  avatarPencil: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 17,
+    height: 17,
+    borderRadius: 9,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  expandedProfiles: {
+    borderTopWidth: 1,
+    padding: 10,
+    gap: 6,
+  },
+  profileSwitchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+  },
+  profileActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
   },
   smallPill: {
     paddingHorizontal: 10,

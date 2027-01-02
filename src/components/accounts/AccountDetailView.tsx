@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { useFinora } from '../../context/FinoraContext';
 import { byNewest, parseAmount, todayISO } from '../../utils/finance';
@@ -22,12 +23,15 @@ export const AccountDetailView: React.FC<AccountDetailViewProps> = ({
   onEdit,
   onSelectTx,
 }) => {
+  const insets = useSafeAreaInsets();
   const { theme, cardRadius } = useTheme();
   const {
     root,
     profile,
     updateProfile,
-    navigate, goBack,
+    navigate,
+    goBack,
+    openNewTx,
     getAccountStats,
     getAccountColor,
     getCatMeta,
@@ -179,262 +183,296 @@ export const AccountDetailView: React.FC<AccountDetailViewProps> = ({
   const shownList = txs.length > 0 ? txs : allAccountTxs;
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: theme.bg }}
-      contentContainerStyle={{ padding: 16, paddingBottom: 110, gap: 14 }}
-    >
-      {/* Header (exact HTML demo) */}
-      <View style={styles.header}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Pressable
-            onPress={goBack}
-            style={[styles.backBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}
-          >
-            <Ionicons name="arrow-back" size={18} color={theme.textPrimary} />
-          </Pressable>
-          <Text style={{ fontSize: 17, fontWeight: '800', color: theme.textPrimary }}>
-            {displayAcc.holder || profile.name}
-          </Text>
-        </View>
-        <Pressable
-          onPress={() => onEdit(displayAcc)}
-          style={[styles.editPill, { backgroundColor: theme.brandSoft }]}
-        >
-          <Text style={{ fontSize: 12, fontWeight: '800', color: theme.brand }}>Edit</Text>
-        </Pressable>
-      </View>
-
-      {/* Sub-account filter chips */}
-      {subAccounts.length > 0 && (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          <Pressable
-            onPress={() => setSubFilter('all')}
-            style={[
-              styles.filterChip,
-              {
-                backgroundColor: subFilter === 'all' ? theme.brand : theme.surface,
-                borderColor: subFilter === 'all' ? theme.brand : theme.border,
-              },
-            ]}
-          >
-            <Text style={{ fontSize: 12, fontWeight: '700', color: subFilter === 'all' ? '#FFF' : theme.textPrimary }}>
-              ✓ All
-            </Text>
-          </Pressable>
-          {[account, ...subAccounts].map((sa) => {
-            const active = subFilter === sa.id;
-            return (
-              <Pressable
-                key={sa.id}
-                onPress={() => setSubFilter(sa.id)}
-                style={[
-                  styles.filterChip,
-                  {
-                    backgroundColor: active ? theme.brand : theme.surface,
-                    borderColor: active ? theme.brand : theme.border,
-                  },
-                ]}
-              >
-                <Ionicons
-                  name={sa.icon as keyof typeof Ionicons.glyphMap}
-                  size={13}
-                  color={active ? '#FFF' : theme.brand}
-                />
-                <Text style={{ fontSize: 12, fontWeight: '700', color: active ? '#FFF' : theme.textPrimary }}>
-                  {sa.name}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      )}
-
-      {/* Hero Account Card */}
-      <AccountCardFull
-        account={displayAcc}
-        holderFallback={profile.name}
-        colorHex={col.hex}
-        colorHex2={col.hex2}
-        balanceStr={masked(fmtMoney(displayAcc.isOwed ? Math.abs(combinedStats.balance) : combinedStats.balance, code))}
-        inStr={masked(fmtMoney(combinedStats.inc, code))}
-        outStr={masked(fmtMoney(combinedStats.exp, code))}
-        statusLabel={displayAcc.isOwed ? (combinedStats.balance < 0 ? 'In credit' : 'Owed') : 'Available'}
-        subCount={subFilter === 'all' ? subAccounts.length : 0}
-        points={pts}
-      />
-
-      {/* 2-Column Income / Expense Stat Cards (exact HTML demo) */}
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <View style={[styles.statCard, { backgroundColor: theme.surface, borderColor: theme.border, borderRadius: cardRadius }]}>
-          <View style={[styles.statIcon, { backgroundColor: theme.brandSoft }]}>
-            <Ionicons name="trending-up" size={16} color={theme.brand} />
-          </View>
-          <Text style={{ fontSize: 11, fontWeight: '700', color: theme.textMuted, marginTop: 8 }}>Income</Text>
-          <Text style={{ fontSize: 16, fontWeight: '800', color: theme.textPrimary, marginTop: 2 }}>
-            {masked(fmtMoney(combinedStats.inc, code))}
-          </Text>
-        </View>
-        <View style={[styles.statCard, { backgroundColor: theme.surface, borderColor: theme.border, borderRadius: cardRadius }]}>
-          <View style={[styles.statIcon, { backgroundColor: theme.dangerSoft }]}>
-            <Ionicons name="trending-down" size={16} color={theme.danger} />
-          </View>
-          <Text style={{ fontSize: 11, fontWeight: '700', color: theme.textMuted, marginTop: 8 }}>Expense</Text>
-          <Text style={{ fontSize: 16, fontWeight: '800', color: theme.textPrimary, marginTop: 2 }}>
-            {masked(fmtMoney(combinedStats.exp, code))}
-          </Text>
-        </View>
-      </View>
-
-      {/* Categories Breakdown Card (Bar / Donut Toggle — exact HTML demo) */}
-      {catBreakdown.rows.length > 0 && (
-        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border, borderRadius: cardRadius }]}>
-          <View style={styles.header}>
-            <Text style={{ fontSize: 14, fontWeight: '800', color: theme.textPrimary }}>Categories</Text>
-            <View style={[styles.modeToggle, { backgroundColor: theme.surfaceMuted }]}>
-              <Pressable
-                onPress={() => setCatMode('bar')}
-                style={[styles.modeBtn, catMode === 'bar' && { backgroundColor: theme.brand }]}
-              >
-                <Ionicons name="bar-chart-outline" size={14} color={catMode === 'bar' ? '#FFF' : theme.textMuted} />
-              </Pressable>
-              <Pressable
-                onPress={() => setCatMode('donut')}
-                style={[styles.modeBtn, catMode === 'donut' && { backgroundColor: theme.brand }]}
-              >
-                <Ionicons name="pie-chart-outline" size={14} color={catMode === 'donut' ? '#FFF' : theme.textMuted} />
-              </Pressable>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ padding: 16, paddingBottom: Math.max(insets.bottom + 108, 120), gap: 14 }}
+      >
+        {/* Header */}
+        <View style={styles.header}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Pressable
+              onPress={goBack}
+              style={[styles.backBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}
+            >
+              <Ionicons name="arrow-back" size={18} color={theme.textPrimary} />
+            </Pressable>
+            <View>
+              <Text style={{ fontSize: 17, fontWeight: '800', color: theme.textPrimary }}>
+                {displayAcc.name}
+              </Text>
+              <Text style={{ fontSize: 11.5, color: theme.textMuted }}>
+                {displayAcc.holder || profile.name} · {displayAcc.type}
+              </Text>
             </View>
           </View>
+        </View>
 
-          <Text style={{ fontSize: 20, fontWeight: '800', color: theme.textPrimary, marginTop: 6 }}>
-            {masked(fmtMoney(catBreakdown.totalExp, code))}
-          </Text>
-
-          {catMode === 'bar' ? (
-            <View style={styles.stackedBar}>
-              {catBreakdown.rows.map((r) => (
-                <View
-                  key={r.name}
-                  style={{
-                    flex: Math.max(r.pct, 6),
-                    backgroundColor: r.meta.hex,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
+        {/* Sub-account filter chips */}
+        {subAccounts.length > 0 && (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            <Pressable
+              onPress={() => setSubFilter('all')}
+              style={[
+                styles.filterChip,
+                {
+                  backgroundColor: subFilter === 'all' ? theme.brand : theme.surface,
+                  borderColor: subFilter === 'all' ? theme.brand : theme.border,
+                },
+              ]}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '700', color: subFilter === 'all' ? '#FFF' : theme.textPrimary }}>
+                ✓ All
+              </Text>
+            </Pressable>
+            {[account, ...subAccounts].map((sa) => {
+              const active = subFilter === sa.id;
+              return (
+                <Pressable
+                  key={sa.id}
+                  onPress={() => setSubFilter(sa.id)}
+                  style={[
+                    styles.filterChip,
+                    {
+                      backgroundColor: active ? theme.brand : theme.surface,
+                      borderColor: active ? theme.brand : theme.border,
+                    },
+                  ]}
                 >
-                  {r.pct >= 14 && (
-                    <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>{r.pct}%</Text>
-                  )}
+                  <Ionicons
+                    name={sa.icon as keyof typeof Ionicons.glyphMap}
+                    size={13}
+                    color={active ? '#FFF' : theme.brand}
+                  />
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: active ? '#FFF' : theme.textPrimary }}>
+                    {sa.name}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+
+        {/* Hero Account Card */}
+        <AccountCardFull
+          account={displayAcc}
+          holderFallback={profile.name}
+          colorHex={col.hex}
+          colorHex2={col.hex2}
+          balanceStr={masked(fmtMoney(displayAcc.isOwed ? Math.abs(combinedStats.balance) : combinedStats.balance, code))}
+          inStr={masked(fmtMoney(combinedStats.inc, code))}
+          outStr={masked(fmtMoney(combinedStats.exp, code))}
+          statusLabel={displayAcc.isOwed ? (combinedStats.balance < 0 ? 'In credit' : 'Owed') : 'Available'}
+          subCount={subFilter === 'all' ? subAccounts.length : 0}
+          points={pts}
+        />
+
+        {/* 2-Column Income / Expense Stat Cards */}
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={[styles.statCard, { backgroundColor: theme.surface, borderColor: theme.border, borderRadius: cardRadius }]}>
+            <View style={[styles.statIcon, { backgroundColor: theme.brandSoft }]}>
+              <Ionicons name="trending-up" size={16} color={theme.brand} />
+            </View>
+            <Text style={{ fontSize: 11, fontWeight: '700', color: theme.textMuted, marginTop: 8 }}>Income</Text>
+            <Text style={{ fontSize: 16, fontWeight: '800', color: theme.textPrimary, marginTop: 2 }}>
+              {masked(fmtMoney(combinedStats.inc, code))}
+            </Text>
+          </View>
+          <View style={[styles.statCard, { backgroundColor: theme.surface, borderColor: theme.border, borderRadius: cardRadius }]}>
+            <View style={[styles.statIcon, { backgroundColor: theme.dangerSoft }]}>
+              <Ionicons name="trending-down" size={16} color={theme.danger} />
+            </View>
+            <Text style={{ fontSize: 11, fontWeight: '700', color: theme.textMuted, marginTop: 8 }}>Expense</Text>
+            <Text style={{ fontSize: 16, fontWeight: '800', color: theme.textPrimary, marginTop: 2 }}>
+              {masked(fmtMoney(combinedStats.exp, code))}
+            </Text>
+          </View>
+        </View>
+
+        {/* Categories Breakdown Card */}
+        {catBreakdown.rows.length > 0 && (
+          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border, borderRadius: cardRadius }]}>
+            <View style={styles.header}>
+              <Text style={{ fontSize: 14, fontWeight: '800', color: theme.textPrimary }}>Categories</Text>
+              <View style={[styles.modeToggle, { backgroundColor: theme.surfaceMuted }]}>
+                <Pressable
+                  onPress={() => setCatMode('bar')}
+                  style={[styles.modeBtn, catMode === 'bar' && { backgroundColor: theme.brand }]}
+                >
+                  <Ionicons name="bar-chart-outline" size={14} color={catMode === 'bar' ? '#FFF' : theme.textMuted} />
+                </Pressable>
+                <Pressable
+                  onPress={() => setCatMode('donut')}
+                  style={[styles.modeBtn, catMode === 'donut' && { backgroundColor: theme.brand }]}
+                >
+                  <Ionicons name="pie-chart-outline" size={14} color={catMode === 'donut' ? '#FFF' : theme.textMuted} />
+                </Pressable>
+              </View>
+            </View>
+
+            <Text style={{ fontSize: 20, fontWeight: '800', color: theme.textPrimary, marginTop: 6 }}>
+              {masked(fmtMoney(catBreakdown.totalExp, code))}
+            </Text>
+
+            {catMode === 'bar' ? (
+              <View style={styles.stackedBar}>
+                {catBreakdown.rows.map((r) => (
+                  <View
+                    key={r.name}
+                    style={{
+                      flex: Math.max(r.pct, 6),
+                      backgroundColor: r.meta.hex,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    {r.pct >= 14 && (
+                      <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>{r.pct}%</Text>
+                    )}
+                  </View>
+                ))}
+              </View>
+            ) : (
+              <View style={{ alignItems: 'center', paddingVertical: 10 }}>
+                <View style={[styles.donutCircle, { borderColor: catBreakdown.rows[0].meta.hex }]}>
+                  <Text style={{ fontSize: 14, fontWeight: '800', color: theme.textPrimary }}>
+                    {catBreakdown.rows[0].pct}%
+                  </Text>
+                  <Text style={{ fontSize: 10, color: theme.textMuted }} numberOfLines={1}>
+                    {catBreakdown.rows[0].name}
+                  </Text>
+                </View>
+              </View>
+            )}
+
+            <View style={{ gap: 8, marginTop: 12 }}>
+              {catBreakdown.rows.map((r) => (
+                <View key={r.name} style={styles.header}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: r.meta.hex }} />
+                    <Text style={{ fontSize: 12.5, fontWeight: '700', color: theme.textPrimary }}>{r.name}</Text>
+                  </View>
+                  <Text style={{ fontSize: 12.5, fontWeight: '800', color: theme.textPrimary }}>
+                    {masked(fmtMoney(r.amount, code))}{' '}
+                    <Text style={{ fontWeight: '600', color: theme.textMuted }}>{r.pct}%</Text>
+                  </Text>
                 </View>
               ))}
             </View>
-          ) : (
-            <View style={{ alignItems: 'center', paddingVertical: 10 }}>
-              <View style={[styles.donutCircle, { borderColor: catBreakdown.rows[0].meta.hex }]}>
-                <Text style={{ fontSize: 14, fontWeight: '800', color: theme.textPrimary }}>
-                  {catBreakdown.rows[0].pct}%
-                </Text>
-                <Text style={{ fontSize: 10, color: theme.textMuted }} numberOfLines={1}>
-                  {catBreakdown.rows[0].name}
-                </Text>
-              </View>
-            </View>
-          )}
-
-          <View style={{ gap: 8, marginTop: 12 }}>
-            {catBreakdown.rows.map((r) => (
-              <View key={r.name} style={styles.header}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: r.meta.hex }} />
-                  <Text style={{ fontSize: 12.5, fontWeight: '700', color: theme.textPrimary }}>{r.name}</Text>
-                </View>
-                <Text style={{ fontSize: 12.5, fontWeight: '800', color: theme.textPrimary }}>
-                  {masked(fmtMoney(r.amount, code))}{' '}
-                  <Text style={{ fontWeight: '600', color: theme.textMuted }}>{r.pct}%</Text>
-                </Text>
-              </View>
-            ))}
           </View>
-        </View>
-      )}
-
-      {/* Credit Card Instalments / EMI Plans */}
-      {displayAcc.type === 'Credit card' && (
-        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border, borderRadius: cardRadius }]}>
-          <View style={styles.header}>
-            <Text style={{ fontSize: 14, fontWeight: '800', color: theme.textPrimary }}>Instalment / EMI Plans</Text>
-            <Pressable onPress={() => setEmiModal(true)}>
-              <Text style={{ fontSize: 12, fontWeight: '700', color: theme.brand }}>+ Add EMI</Text>
-            </Pressable>
-          </View>
-          {(displayAcc.instalments || []).length === 0 ? (
-            <Text style={{ fontSize: 12, color: theme.textMuted, marginTop: 8 }}>No active EMIs on this card.</Text>
-          ) : (
-            (displayAcc.instalments || []).map((emi) => (
-              <View key={emi.id} style={[styles.emiRow, { backgroundColor: theme.surfaceMuted }]}>
-                <Text style={{ fontSize: 13, fontWeight: '700', color: theme.textPrimary }}>{emi.title}</Text>
-                <Text style={{ fontSize: 11, color: theme.textMuted, marginTop: 2 }}>
-                  {masked(fmtMoney(emi.total / emi.months, code))}/mo · {emi.paidMonths}/{emi.months} paid
-                </Text>
-              </View>
-            ))
-          )}
-        </View>
-      )}
-
-      {/* Transactions Section with Daily / Weekly / Monthly / Yearly tabs */}
-      <View>
-        <View style={[styles.header, { marginBottom: 8 }]}>
-          <Text style={{ fontSize: 14, fontWeight: '800', color: theme.textPrimary }}>Transactions</Text>
-          <Text style={{ fontSize: 12, fontWeight: '700', color: theme.textMuted }}>{shownList.length}</Text>
-        </View>
-
-        <View style={{ flexDirection: 'row', gap: 6, marginBottom: 12 }}>
-          {(['daily', 'weekly', 'monthly', 'yearly'] as TxGroupTab[]).map((g) => {
-            const active = txGroup === g;
-            return (
-              <Pressable
-                key={g}
-                onPress={() => setTxGroup(g)}
-                style={[
-                  styles.groupTab,
-                  {
-                    backgroundColor: active ? theme.brand : theme.surface,
-                    borderColor: active ? theme.brand : theme.border,
-                  },
-                ]}
-              >
-                <Text
-                  style={{
-                    fontSize: 11.5,
-                    fontWeight: '700',
-                    textTransform: 'capitalize',
-                    color: active ? '#FFFFFF' : theme.textSecondary,
-                  }}
-                >
-                  {g}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        {shownList.length === 0 ? (
-          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border, borderRadius: cardRadius, alignItems: 'center', paddingVertical: 22 }]}>
-            <Text style={{ fontSize: 12.5, color: theme.textMuted }}>No transactions in this account yet.</Text>
-          </View>
-        ) : (
-          shownList.map((tx) => <TxRow key={tx.id} tx={tx} onPress={() => onSelectTx(tx)} />)
         )}
-      </View>
 
-      {/* Archive & Delete Actions */}
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Pressable onPress={archive} style={[styles.secondaryBtn, { backgroundColor: theme.surfaceMuted }]}>
-          <Text style={{ fontWeight: '700', color: theme.textPrimary }}>Archive</Text>
-        </Pressable>
-        <Pressable onPress={remove} style={[styles.secondaryBtn, { backgroundColor: theme.dangerSoft }]}>
-          <Text style={{ fontWeight: '700', color: theme.danger }}>Delete</Text>
+        {/* Credit Card Instalments / EMI Plans */}
+        {displayAcc.type === 'Credit card' && (
+          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border, borderRadius: cardRadius }]}>
+            <View style={styles.header}>
+              <Text style={{ fontSize: 14, fontWeight: '800', color: theme.textPrimary }}>Instalment / EMI Plans</Text>
+              <Pressable onPress={() => setEmiModal(true)}>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: theme.brand }}>+ Add EMI</Text>
+              </Pressable>
+            </View>
+            {(displayAcc.instalments || []).length === 0 ? (
+              <Text style={{ fontSize: 12, color: theme.textMuted, marginTop: 8 }}>No active EMIs on this card.</Text>
+            ) : (
+              (displayAcc.instalments || []).map((emi) => (
+                <View key={emi.id} style={[styles.emiRow, { backgroundColor: theme.surfaceMuted }]}>
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: theme.textPrimary }}>{emi.title}</Text>
+                  <Text style={{ fontSize: 11, color: theme.textMuted, marginTop: 2 }}>
+                    {masked(fmtMoney(emi.total / emi.months, code))}/mo · {emi.paidMonths}/{emi.months} paid
+                  </Text>
+                </View>
+              ))
+            )}
+          </View>
+        )}
+
+        {/* Transactions Section with Daily / Weekly / Monthly / Yearly tabs */}
+        <View>
+          <View style={[styles.header, { marginBottom: 8 }]}>
+            <Text style={{ fontSize: 14, fontWeight: '800', color: theme.textPrimary }}>Transactions</Text>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: theme.textMuted }}>{shownList.length}</Text>
+          </View>
+
+          <View style={{ flexDirection: 'row', gap: 6, marginBottom: 12 }}>
+            {(['daily', 'weekly', 'monthly', 'yearly'] as TxGroupTab[]).map((g) => {
+              const active = txGroup === g;
+              return (
+                <Pressable
+                  key={g}
+                  onPress={() => setTxGroup(g)}
+                  style={[
+                    styles.groupTab,
+                    {
+                      backgroundColor: active ? theme.brand : theme.surface,
+                      borderColor: active ? theme.brand : theme.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      fontSize: 11.5,
+                      fontWeight: '700',
+                      textTransform: 'capitalize',
+                      color: active ? '#FFFFFF' : theme.textSecondary,
+                    }}
+                  >
+                    {g}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {shownList.length === 0 ? (
+            <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border, borderRadius: cardRadius, alignItems: 'center', paddingVertical: 22 }]}>
+              <Text style={{ fontSize: 12.5, color: theme.textMuted }}>No transactions in this account yet.</Text>
+            </View>
+          ) : (
+            shownList.map((tx) => <TxRow key={tx.id} tx={tx} onPress={() => onSelectTx(tx)} />)
+          )}
+        </View>
+      </ScrollView>
+
+      {/* Floating Bottom Action Navbar (Delete, Archive, Edit + Add Transaction FAB) */}
+      <View
+        pointerEvents="box-none"
+        style={[styles.floatingDockWrap, { bottom: Math.max(insets.bottom + 14, 20) }]}
+      >
+        <View
+          style={[
+            styles.floatingPill,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
+          <Pressable
+            onPress={remove}
+            accessibilityLabel="Delete account"
+            style={[styles.dockBtn, { backgroundColor: theme.dangerSoft }]}
+          >
+            <Ionicons name="trash-outline" size={20} color={theme.danger} />
+          </Pressable>
+          <Pressable
+            onPress={archive}
+            accessibilityLabel="Archive account"
+            style={[styles.dockBtn, { backgroundColor: theme.surfaceMuted }]}
+          >
+            <Ionicons name="archive-outline" size={20} color={theme.textPrimary} />
+          </Pressable>
+          <Pressable
+            onPress={() => onEdit(displayAcc)}
+            accessibilityLabel="Edit account"
+            style={[styles.dockBtn, { backgroundColor: theme.brandSoft }]}
+          >
+            <Ionicons name="create-outline" size={20} color={theme.brand} />
+          </Pressable>
+        </View>
+
+        <Pressable
+          onPress={() => openNewTx('expense', displayAcc.id)}
+          accessibilityLabel="Add transaction to this account"
+          style={[styles.dockFab, { backgroundColor: theme.brand }]}
+        >
+          <Ionicons name="add" size={26} color="#FFFFFF" />
         </Pressable>
       </View>
 
@@ -492,14 +530,13 @@ export const AccountDetailView: React.FC<AccountDetailViewProps> = ({
           <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Save EMI</Text>
         </Pressable>
       </BottomSheetModal>
-    </ScrollView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   backBtn: { width: 38, height: 38, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  editPill: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999 },
   filterChip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -526,7 +563,48 @@ const styles = StyleSheet.create({
   },
   emiRow: { padding: 12, borderRadius: 14, marginTop: 8 },
   groupTab: { flex: 1, paddingVertical: 8, borderRadius: 12, borderWidth: 1, alignItems: 'center' },
-  secondaryBtn: { flex: 1, paddingVertical: 13, borderRadius: 999, alignItems: 'center' },
+  floatingDockWrap: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+  },
+  floatingPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    elevation: 8,
+    shadowColor: '#000',
+    shadowOpacity: 0.16,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+  },
+  dockBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dockFab: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 8,
+    shadowColor: '#0F7653',
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 5 },
+  },
   input: {
     borderRadius: 14,
     borderWidth: 1.5,

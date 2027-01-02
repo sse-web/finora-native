@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { useFinora } from '../../context/FinoraContext';
 import { convert, parseAmount } from '../../utils/finance';
@@ -12,12 +13,57 @@ interface EditAccountViewProps {
   editingAcc: Account | null;
 }
 
+type IconGroup = 'All' | 'Finance' | 'Cards' | 'Savings' | 'Lifestyle' | 'Work';
+
+const ACCOUNT_ICON_CATALOG: { name: keyof typeof Ionicons.glyphMap; label: string; group: Exclude<IconGroup, 'All'> }[] = [
+  { name: 'business-outline', label: 'Bank', group: 'Finance' },
+  { name: 'wallet-outline', label: 'Wallet', group: 'Finance' },
+  { name: 'cash-outline', label: 'Cash', group: 'Finance' },
+  { name: 'stats-chart-outline', label: 'Invest', group: 'Finance' },
+  { name: 'trending-up-outline', label: 'Growth', group: 'Finance' },
+  { name: 'pie-chart-outline', label: 'Portfolio', group: 'Finance' },
+  { name: 'receipt-outline', label: 'Bills', group: 'Finance' },
+  { name: 'calculator-outline', label: 'Budget', group: 'Finance' },
+  { name: 'card-outline', label: 'Card', group: 'Cards' },
+  { name: 'card', label: 'Credit', group: 'Cards' },
+  { name: 'pricetag-outline', label: 'Rewards', group: 'Cards' },
+  { name: 'qr-code-outline', label: 'UPI / QR', group: 'Cards' },
+  { name: 'phone-portrait-outline', label: 'Mobile Pay', group: 'Cards' },
+  { name: 'flash-outline', label: 'Instant', group: 'Cards' },
+  { name: 'shield-checkmark-outline', label: 'Vault', group: 'Savings' },
+  { name: 'lock-closed-outline', label: 'Fixed Deposit', group: 'Savings' },
+  { name: 'diamond-outline', label: 'Gold / Gems', group: 'Savings' },
+  { name: 'star-outline', label: 'Goal', group: 'Savings' },
+  { name: 'leaf-outline', label: 'Emergency', group: 'Savings' },
+  { name: 'ribbon-outline', label: 'Bonus', group: 'Savings' },
+  { name: 'home-outline', label: 'Home', group: 'Lifestyle' },
+  { name: 'car-outline', label: 'Auto', group: 'Lifestyle' },
+  { name: 'airplane-outline', label: 'Travel', group: 'Lifestyle' },
+  { name: 'cart-outline', label: 'Shopping', group: 'Lifestyle' },
+  { name: 'restaurant-outline', label: 'Dining', group: 'Lifestyle' },
+  { name: 'cafe-outline', label: 'Coffee', group: 'Lifestyle' },
+  { name: 'gift-outline', label: 'Gifts', group: 'Lifestyle' },
+  { name: 'heart-outline', label: 'Family', group: 'Lifestyle' },
+  { name: 'medkit-outline', label: 'Health', group: 'Lifestyle' },
+  { name: 'briefcase-outline', label: 'Business', group: 'Work' },
+  { name: 'laptop-outline', label: 'Freelance', group: 'Work' },
+  { name: 'school-outline', label: 'Education', group: 'Work' },
+  { name: 'globe-outline', label: 'Forex', group: 'Work' },
+  { name: 'key-outline', label: 'Rent', group: 'Work' },
+];
+
+const ICON_GROUPS: IconGroup[] = ['All', 'Finance', 'Cards', 'Savings', 'Lifestyle', 'Work'];
+
 export const EditAccountView: React.FC<EditAccountViewProps> = ({ editingAcc }) => {
+  const insets = useSafeAreaInsets();
   const { theme, cardRadius } = useTheme();
-  const { root, profile, updateProfile, navigate, goBack, curOf, showToast } = useFinora();
+  const { root, profile, updateProfile, navigate, curOf, showToast } = useFinora();
 
   const [formName, setFormName] = useState(editingAcc?.name || '');
   const [formType, setFormType] = useState<AccountTypeId>(editingAcc?.type || 'Bank');
+  const [formIcon, setFormIcon] = useState<string>(
+    editingAcc?.icon || (ACCOUNT_TYPES.find((t) => t.id === (editingAcc?.type || 'Bank'))?.icon ?? 'business-outline')
+  );
   const [formCur, setFormCur] = useState(editingAcc?.currencyCode || profile.currencyCode);
   const [formParent, setFormParent] = useState(editingAcc?.parentId || '');
   const [parentOpen, setParentOpen] = useState(false);
@@ -32,6 +78,9 @@ export const EditAccountView: React.FC<EditAccountViewProps> = ({ editingAcc }) 
 
   const [editTypeSheet, setEditTypeSheet] = useState(false);
   const [editCurSheet, setEditCurSheet] = useState(false);
+  const [iconPickerOpen, setIconPickerOpen] = useState(false);
+  const [iconSearch, setIconSearch] = useState('');
+  const [iconGroup, setIconGroup] = useState<IconGroup>('All');
 
   const typeObj = ACCOUNT_TYPES.find((t) => t.id === formType) || ACCOUNT_TYPES[0];
   const colorObj = ACCOUNT_COLORS.find((c) => c.id === formColor) || ACCOUNT_COLORS[0];
@@ -40,6 +89,15 @@ export const EditAccountView: React.FC<EditAccountViewProps> = ({ editingAcc }) 
     (a) => !a.archived && a.id !== root.editingAccountId && !a.parentId
   );
   const parentAcc = formParent ? profile.accounts.find((a) => a.id === formParent) || null : null;
+
+  const filteredIcons = useMemo(() => {
+    const q = iconSearch.trim().toLowerCase();
+    return ACCOUNT_ICON_CATALOG.filter((ic) => {
+      if (iconGroup !== 'All' && ic.group !== iconGroup) return false;
+      if (!q) return true;
+      return ic.label.toLowerCase().includes(q) || ic.name.toLowerCase().includes(q) || ic.group.toLowerCase().includes(q);
+    });
+  }, [iconSearch, iconGroup]);
 
   const handleSave = () => {
     if (!formName.trim()) {
@@ -66,7 +124,7 @@ export const EditAccountView: React.FC<EditAccountViewProps> = ({ editingAcc }) 
       excluded: formExcl,
       colorId: formColor,
       shapeId: 'squircle',
-      icon: typeObj.icon,
+      icon: formIcon || typeObj.icon,
       archived: false,
       instalments: editingAcc?.instalments || [],
     };
@@ -127,18 +185,24 @@ export const EditAccountView: React.FC<EditAccountViewProps> = ({ editingAcc }) 
             <Ionicons name="arrow-back" size={18} color={theme.textPrimary} />
           </Pressable>
           <Text style={{ fontSize: 17, fontWeight: '800', color: theme.textPrimary }}>
-            {root.editingAccountId ? 'Account' : 'Add account'}
+            {root.editingAccountId ? 'Edit Account' : 'Add account'}
           </Text>
         </View>
       </View>
 
-      {/* Account name & icon */}
+      {/* Account name & tappable icon picker */}
       <View>
-        <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>Account name & icon</Text>
+        <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>Account name & icon (tap icon to change)</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <View style={[styles.accIconPreview, { backgroundColor: colorObj.hex }]}>
-            <Ionicons name={typeObj.icon as keyof typeof Ionicons.glyphMap} size={22} color="#FFFFFF" />
-          </View>
+          <Pressable
+            onPress={() => setIconPickerOpen(true)}
+            style={[styles.accIconPreview, { backgroundColor: colorObj.hex }]}
+          >
+            <Ionicons name={formIcon as keyof typeof Ionicons.glyphMap} size={22} color="#FFFFFF" />
+            <View style={[styles.iconEditBadge, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <Ionicons name="pencil" size={9} color={theme.textPrimary} />
+            </View>
+          </Pressable>
           <TextInput
             value={formName}
             onChangeText={setFormName}
@@ -218,7 +282,7 @@ export const EditAccountView: React.FC<EditAccountViewProps> = ({ editingAcc }) 
         </Pressable>
       </View>
 
-      {/* Grouped Divided Settings Card (exact HTML demo) */}
+      {/* Grouped Divided Settings Card */}
       <View style={[styles.groupedCard, { backgroundColor: theme.surface, borderColor: theme.border, borderRadius: cardRadius }]}>
         {/* Account currency */}
         <Pressable
@@ -343,6 +407,143 @@ export const EditAccountView: React.FC<EditAccountViewProps> = ({ editingAcc }) 
         </Text>
       </Pressable>
 
+      {/* Choose Icon Full Modal (matching reference video) */}
+      <Modal
+        visible={iconPickerOpen}
+        animationType="slide"
+        onRequestClose={() => setIconPickerOpen(false)}
+        statusBarTranslucent
+      >
+        <View style={{ flex: 1, backgroundColor: theme.bg, paddingTop: Math.max(insets.top, 16) }}>
+          <View style={[styles.header, { paddingHorizontal: 16, paddingBottom: 12 }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Pressable
+                onPress={() => setIconPickerOpen(false)}
+                style={[styles.backBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}
+              >
+                <Ionicons name="close" size={18} color={theme.textPrimary} />
+              </Pressable>
+              <Text style={{ fontSize: 18, fontWeight: '800', color: theme.textPrimary }}>Choose Icon</Text>
+            </View>
+            <Pressable
+              onPress={() => {
+                setIconPickerOpen(false);
+                navigate('icon-style');
+              }}
+              style={[styles.iconStyleBtn, { backgroundColor: theme.brandSoft }]}
+            >
+              <Ionicons name="shapes-outline" size={14} color={theme.brand} />
+              <Text style={{ fontSize: 12, fontWeight: '800', color: theme.brand }}>Icon Style</Text>
+            </Pressable>
+          </View>
+
+          <View style={{ paddingHorizontal: 16, marginBottom: 10 }}>
+            <View style={[styles.searchBox, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <Ionicons name="search-outline" size={18} color={theme.textMuted} />
+              <TextInput
+                value={iconSearch}
+                onChangeText={setIconSearch}
+                placeholder="Search icons"
+                placeholderTextColor={theme.textMuted}
+                style={{ flex: 1, color: theme.textPrimary, fontSize: 14, paddingVertical: 10 }}
+              />
+              {!!iconSearch && (
+                <Pressable onPress={() => setIconSearch('')}>
+                  <Ionicons name="close-circle" size={18} color={theme.textMuted} />
+                </Pressable>
+              )}
+            </View>
+          </View>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingBottom: 10 }}
+            style={{ flexGrow: 0 }}
+          >
+            {ICON_GROUPS.map((g) => {
+              const active = iconGroup === g;
+              return (
+                <Pressable
+                  key={g}
+                  onPress={() => setIconGroup(g)}
+                  style={[
+                    styles.catPill,
+                    {
+                      backgroundColor: active ? theme.brand : theme.surface,
+                      borderColor: active ? theme.brand : theme.border,
+                    },
+                  ]}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: active ? '#FFF' : theme.textSecondary }}>
+                    {g}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={{
+              padding: 16,
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              gap: 10,
+              paddingBottom: 24,
+            }}
+          >
+            {filteredIcons.map((ic) => {
+              const sel = formIcon === ic.name;
+              return (
+                <Pressable
+                  key={ic.name}
+                  onPress={() => setFormIcon(ic.name)}
+                  style={[
+                    styles.iconTile,
+                    {
+                      backgroundColor: sel ? colorObj.hex : theme.surface,
+                      borderColor: sel ? colorObj.hex : theme.border,
+                    },
+                  ]}
+                >
+                  <Ionicons name={ic.name} size={22} color={sel ? '#FFFFFF' : theme.textPrimary} />
+                  <Text
+                    style={{
+                      fontSize: 10,
+                      fontWeight: '700',
+                      color: sel ? '#FFFFFF' : theme.textMuted,
+                      marginTop: 5,
+                    }}
+                    numberOfLines={1}
+                  >
+                    {ic.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          <View
+            style={{
+              paddingHorizontal: 16,
+              paddingTop: 10,
+              paddingBottom: Math.max(insets.bottom + 14, 20),
+              borderTopWidth: 1,
+              borderTopColor: theme.border,
+              backgroundColor: theme.bg,
+            }}
+          >
+            <Pressable
+              onPress={() => setIconPickerOpen(false)}
+              style={[styles.primaryBtn, { backgroundColor: theme.brand, marginTop: 0 }]}
+            >
+              <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 15 }}>Done</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
       {/* Account Type Sheet */}
       <BottomSheetModal visible={editTypeSheet} title="Select Account Type" onClose={() => setEditTypeSheet(false)}>
         {ACCOUNT_TYPES.map((t) => (
@@ -350,6 +551,7 @@ export const EditAccountView: React.FC<EditAccountViewProps> = ({ editingAcc }) 
             key={t.id}
             onPress={() => {
               setFormType(t.id);
+              if (!editingAcc) setFormIcon(t.icon);
               setEditTypeSheet(false);
             }}
             style={[styles.sheetOpt, { backgroundColor: formType === t.id ? theme.brandSoft : theme.surfaceMuted }]}
@@ -385,7 +587,49 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   backBtn: { width: 38, height: 38, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   fieldLabel: { fontSize: 12, fontWeight: '700', marginBottom: 6, marginLeft: 2 },
-  accIconPreview: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  accIconPreview: { width: 50, height: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  iconEditBadge: {
+    position: 'absolute',
+    right: -3,
+    bottom: -3,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconStyleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+  },
+  catPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  iconTile: {
+    width: '22.5%',
+    aspectRatio: 1,
+    borderRadius: 16,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 6,
+  },
   input: {
     borderRadius: 14,
     borderWidth: 1.5,
