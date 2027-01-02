@@ -14,7 +14,7 @@ interface EditAccountViewProps {
 
 export const EditAccountView: React.FC<EditAccountViewProps> = ({ editingAcc }) => {
   const { theme, cardRadius } = useTheme();
-  const { root, profile, updateProfile, navigate, curOf, showToast } = useFinora();
+  const { root, profile, updateProfile, navigate, goBack, curOf, showToast } = useFinora();
 
   const [formName, setFormName] = useState(editingAcc?.name || '');
   const [formType, setFormType] = useState<AccountTypeId>(editingAcc?.type || 'Bank');

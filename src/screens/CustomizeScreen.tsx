@@ -40,7 +40,7 @@ export const CustomizeScreen: React.FC = () => {
     setRoundFab,
     setAppIconId,
   } = useTheme();
-  const { navigate, showToast } = useFinora();
+  const { navigate, goBack, showToast } = useFinora();
   const [iconGroup, setIconGroup] = useState<FinoraAppIcon['group']>('Colors');
 
   const iconsInGroup = FINORA_APP_ICONS.filter((i) => i.group === iconGroup);
@@ -62,7 +62,7 @@ export const CustomizeScreen: React.FC = () => {
       {/* Header */}
       <View style={styles.header}>
         <Pressable
-          onPress={() => navigate('settings')}
+          onPress={goBack}
           style={[styles.backBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}
         >
           <Ionicons name="arrow-back" size={18} color={theme.textPrimary} />

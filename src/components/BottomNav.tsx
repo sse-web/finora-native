@@ -20,7 +20,8 @@ const ALL_TAB_META: Record<string, { id: ScreenName; label: string; icon: keyof 
   settings: { id: 'settings', label: 'Settings', icon: 'settings-outline' },
 };
 
-const DEFAULT_TABS: ScreenName[] = ['home', 'accounts', 'reports', 'search', 'tools'];
+// Strictly 4 tabs as in the HTML demo
+const DEFAULT_TABS: ScreenName[] = ['home', 'accounts', 'reports', 'search'];
 
 interface BottomNavProps {
   activeScreen: ScreenName;
@@ -33,20 +34,17 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeScreen, onSelect }) 
   const insets = useSafeAreaInsets();
   const nav = phase2.navBar;
 
-  const dests =
+  const rawDests =
     nav.customEnabled && nav.destinations.length >= 2 ? nav.destinations : DEFAULT_TABS;
+  // Never allow more than 4 tabs
+  const dests = rawDests.slice(0, 4);
   const tabs = dests
     .map((id) => ALL_TAB_META[id])
     .filter((t): t is { id: ScreenName; label: string; icon: keyof typeof Ionicons.glyphMap } => Boolean(t));
 
   const resolvedTab: ScreenName = dests.includes(activeScreen)
     ? activeScreen
-    : [
-        'budget', 'goals', 'networth', 'split', 'lendborrow',
-        'recurring', 'converter', 'receipts', 'backup', 'settings', 'customize',
-      ].includes(activeScreen)
-    ? 'tools'
-    : activeScreen === 'account-detail'
+    : activeScreen === 'account-detail' || activeScreen === 'edit-account'
     ? 'accounts'
     : activeScreen;
 
@@ -113,7 +111,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeScreen, onSelect }) 
                 {
                   backgroundColor: pillBg,
                   borderRadius: isCircle ? 999 : 14,
-                  paddingHorizontal: isCircle ? 9 : 14,
+                  paddingHorizontal: isCircle ? 9 : 16,
                   borderBottomWidth: active && isUnderline ? 2.5 : 0,
                   borderBottomColor: theme.brand,
                 },
@@ -143,6 +141,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   tab: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 2,

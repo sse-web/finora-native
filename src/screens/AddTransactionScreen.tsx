@@ -52,6 +52,7 @@ export const AddTransactionScreen: React.FC = () => {
     updateRoot,
     updateProfile,
     navigate,
+    goBack,
     getAllExpenseCats,
     getAllIncomeCats,
     getAccountById,
@@ -163,7 +164,7 @@ export const AddTransactionScreen: React.FC = () => {
   const handleBack = () => {
     const hasUnsaved = Boolean(d.name.trim() || d.amount.trim() || d.description.trim());
     if (!hasUnsaved) {
-      navigate('home');
+      goBack();
       return;
     }
     Alert.alert('Discard changes?', 'Your unsaved transaction details will be cleared.', [
@@ -176,8 +177,8 @@ export const AddTransactionScreen: React.FC = () => {
             ...prev,
             editingTxId: null,
             addTxDraft: { ...prev.addTxDraft, name: '', amount: '', description: '', labels: [] },
-            currentScreen: 'home',
           }));
+          goBack();
         },
       },
     ]);

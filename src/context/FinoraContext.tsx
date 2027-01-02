@@ -4,6 +4,8 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { Alert, Pressable, Share, Text, View } from 'react-native';
 import { validateBackup } from '../services/validateBackup';
 import { detectCityAndWeather, fetchLiveWeatherForCity } from '../services/weatherAmbient';
+import { writeAutoBackupFile } from '../services/autoBackup';
+import { fetchLiveExchangeRates } from '../services/exchangeRates';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   ACCOUNT_COLORS,
@@ -75,7 +77,7 @@ export const DEFAULT_PHASE2: Phase2Config = {
     barBg: 'Solid',
     barOpacity: 100,
     barHeight: 68,
-    destinations: ['home', 'accounts', 'reports', 'search', 'tools'],
+    destinations: ['home', 'accounts', 'reports', 'search'],
   },
   homeLayout: {
     balanceStyle: 'Bold',
@@ -360,6 +362,11 @@ interface FinoraContextValue {
   toastMsg: string | null;
   showToast: (msg: string) => void;
   navigate: (screen: ScreenName) => void;
+  goBack: () => boolean;
+  canGoBack: boolean;
+  openNewAccount: () => void;
+  downloadLiveExchangeRates: () => Promise<boolean>;
+  triggerAutoBackupNow: () => Promise<boolean>;
   updateRoot: (updater: (prev: RootState) => RootState) => void;
   updateProfile: (updater: (prev: ProfileData) => ProfileData) => void;
   updatePhase2: (updater: (prev: Phase2Config) => Phase2Config) => void;
@@ -402,6 +409,9 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [damagedRaw, setDamagedRaw] = useState<string | null>(null);
   const [hasRecovery, setHasRecovery] = useState(false);
   const weatherBootedRef = useRef(false);
+  const navHistoryRef = useRef<ScreenName[]>([]);
+  const [historyLen, setHistoryLen] = useState(0);
+  const lastAutoHashRef = useRef<string>('');
   const { theme } = useTheme();
 
   const load = useCallback(async () => {
@@ -415,6 +425,7 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setRoot({
           ...createDefaultRoot(),
           ...parsed,
+          currentScreen: 'home',
           phase2: mergePhase2(parsed.phase2),
           selectedMonth: currentMonthId(),
         });
@@ -546,10 +557,46 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const navigate = useCallback(
     (screen: ScreenName) => {
-      updateRoot((prev) => ({ ...prev, currentScreen: screen }));
+      updateRoot((prev) => {
+        if (prev.currentScreen !== screen && prev.currentScreen !== 'onboarding') {
+          const stack = navHistoryRef.current;
+          if (stack[stack.length - 1] !== prev.currentScreen) {
+            stack.push(prev.currentScreen);
+            if (stack.length > 30) stack.shift();
+            setHistoryLen(stack.length);
+          }
+        }
+        return { ...prev, currentScreen: screen };
+      });
     },
     [updateRoot]
   );
+
+  const goBack = useCallback((): boolean => {
+    const stack = navHistoryRef.current;
+    if (stack.length > 0) {
+      const prevScreen = stack.pop() || 'home';
+      setHistoryLen(stack.length);
+      updateRoot((prev) => ({ ...prev, currentScreen: prevScreen }));
+      return true;
+    }
+    if (root.currentScreen !== 'home') {
+      updateRoot((prev) => ({ ...prev, currentScreen: 'home' }));
+      return true;
+    }
+    return false;
+  }, [root.currentScreen, updateRoot]);
+
+  const openNewAccount = useCallback(() => {
+    updateRoot((prev) => {
+      if (prev.currentScreen !== 'edit-account' && prev.currentScreen !== 'onboarding') {
+        navHistoryRef.current.push(prev.currentScreen);
+        if (navHistoryRef.current.length > 30) navHistoryRef.current.shift();
+        setHistoryLen(navHistoryRef.current.length);
+      }
+      return { ...prev, editingAccountId: null, currentScreen: 'edit-account' };
+    });
+  }, [updateRoot]);
 
   const profile = useMemo(
     () => root.profiles.find((p) => p.id === root.activeProfileId) || root.profiles[0],
@@ -855,12 +902,14 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         attachmentName: '',
         labels: [],
       };
-      updateRoot((prev) => ({
-        ...prev,
-        editingTxId: null,
-        addTxDraft: draft,
-        currentScreen: 'add-tx',
-      }));
+      updateRoot((prev) => {
+        if (prev.currentScreen !== 'add-tx' && prev.currentScreen !== 'onboarding') {
+          navHistoryRef.current.push(prev.currentScreen);
+          if (navHistoryRef.current.length > 30) navHistoryRef.current.shift();
+          setHistoryLen(navHistoryRef.current.length);
+        }
+        return { ...prev, editingTxId: null, addTxDraft: draft, currentScreen: 'add-tx' };
+      });
     },
     [profile.accounts, updateRoot]
   );
@@ -868,7 +917,13 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const openEditTx = useCallback(
     (tx: Transaction) => {
       const secondAcc = profile.accounts.find((a) => a.id !== tx.accountId) || profile.accounts[0];
-      updateRoot((prev) => ({
+      updateRoot((prev) => {
+        if (prev.currentScreen !== 'add-tx' && prev.currentScreen !== 'onboarding') {
+          navHistoryRef.current.push(prev.currentScreen);
+          if (navHistoryRef.current.length > 30) navHistoryRef.current.shift();
+          setHistoryLen(navHistoryRef.current.length);
+        }
+        return {
         ...prev,
         editingTxId: tx.id,
         addTxDraft: {
@@ -885,7 +940,8 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           labels: [...(tx.labels || [])],
         },
         currentScreen: 'add-tx',
-      }));
+      };
+      });
     },
     [profile.accounts, updateRoot]
   );
@@ -941,6 +997,80 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, [persist, saveRecovery]);
 
   const importBackupJson = replaceWith;
+
+  const downloadLiveExchangeRates = useCallback(async (): Promise<boolean> => {
+    const base = profile.currencyCode || 'INR';
+    const res = await fetchLiveExchangeRates(base);
+    if (!res.ok || res.items.length === 0) {
+      showToast(res.error || 'Could not download live rates');
+      return false;
+    }
+    updatePhase2((p2) => {
+      const downloadedKeys = new Set(res.items.map((x) => `${x.from}-${x.to}`));
+      const keptCustom = (p2.exchangeRates || []).filter(
+        (x) => !downloadedKeys.has(`${x.from}-${x.to}`)
+      );
+      return { ...p2, exchangeRates: [...res.items, ...keptCustom] };
+    });
+    showToast(`Downloaded ${res.items.length} live ${base} rates`);
+    return true;
+  }, [profile.currencyCode, showToast, updatePhase2]);
+
+  const triggerAutoBackupNow = useCallback(async (): Promise<boolean> => {
+    const bs = root.backupSettings;
+    if (!bs.autoFolderUri) return false;
+    const payload = JSON.stringify(
+      { ...root, exportedAt: new Date().toISOString() },
+      null,
+      2
+    );
+    const res = await writeAutoBackupFile(bs.autoFolderUri, bs.autoFileUri, payload);
+    if (res.ok) {
+      lastAutoHashRef.current = JSON.stringify(root.profiles);
+      updateRoot((prev) => ({
+        ...prev,
+        backupSettings: {
+          ...prev.backupSettings,
+          autoFileUri: res.fileUri || prev.backupSettings.autoFileUri,
+          lastAutoBackupAt: res.savedAt,
+        },
+      }));
+      return true;
+    }
+    return false;
+  }, [root, updateRoot]);
+
+  // Automatic live backup to user-approved "My Files" folder whenever records change
+  useEffect(() => {
+    if (loadState !== 'ready') return;
+    const bs = root.backupSettings;
+    if (!bs.autoBackupEnabled || !bs.autoFolderUri) return;
+    const currentHash = JSON.stringify(root.profiles);
+    if (currentHash === lastAutoHashRef.current) return;
+    const timer = setTimeout(() => {
+      const payload = JSON.stringify(
+        { ...root, exportedAt: new Date().toISOString() },
+        null,
+        2
+      );
+      writeAutoBackupFile(bs.autoFolderUri!, bs.autoFileUri, payload).then((res) => {
+        if (res.ok) {
+          lastAutoHashRef.current = currentHash;
+          updateRoot((prev) => ({
+            ...prev,
+            backupSettings: {
+              ...prev.backupSettings,
+              autoFileUri: res.fileUri || prev.backupSettings.autoFileUri,
+              lastAutoBackupAt: res.savedAt,
+            },
+          }));
+        }
+      });
+    }, 1800);
+    return () => clearTimeout(timer);
+  }, [loadState, root.profiles, root.backupSettings.autoBackupEnabled, root.backupSettings.autoFolderUri, root.backupSettings.autoFileUri, root, updateRoot]);
+
+
 
   const restoreFromError = () =>
     Alert.alert('Restore recovery copy?', 'It replaces the data that could not be loaded. A copy of that data is kept on this device.', [
@@ -999,6 +1129,11 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         toastMsg,
         showToast,
         navigate,
+        goBack,
+        canGoBack: historyLen > 0,
+        openNewAccount,
+        downloadLiveExchangeRates,
+        triggerAutoBackupNow,
         updateRoot,
         updateProfile,
         updatePhase2,

@@ -27,7 +27,7 @@ export const AccountDetailView: React.FC<AccountDetailViewProps> = ({
     root,
     profile,
     updateProfile,
-    navigate,
+    navigate, goBack,
     getAccountStats,
     getAccountColor,
     getCatMeta,
@@ -187,7 +187,7 @@ export const AccountDetailView: React.FC<AccountDetailViewProps> = ({
       <View style={styles.header}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Pressable
-            onPress={() => navigate('accounts')}
+            onPress={goBack}
             style={[styles.backBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}
           >
             <Ionicons name="arrow-back" size={18} color={theme.textPrimary} />

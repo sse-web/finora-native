@@ -99,6 +99,7 @@ export const Phase2Screens: React.FC = () => {
     updateProfile,
     updateRoot,
     navigate,
+    goBack,
     showToast,
     fmtMoney,
     getTotals,
@@ -128,7 +129,7 @@ export const Phase2Screens: React.FC = () => {
   }) => (
     <View style={styles.header}>
       <TouchableOpacity
-        onPress={() => navigate(backTo)}
+        onPress={goBack}
         style={[styles.backBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}
       >
         <Ionicons name="arrow-back" size={20} color={theme.textPrimary} />

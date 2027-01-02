@@ -71,6 +71,8 @@ export const AppNavigator: React.FC = () => {
     toastMsg,
     showToast,
     navigate,
+    goBack,
+    openNewAccount,
     updateRoot,
     updateProfile,
     fmtMoney,
@@ -95,23 +97,25 @@ export const AppNavigator: React.FC = () => {
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (screen === 'home' || screen === 'onboarding') return false;
-      if (LEGAL_SUBS.includes(screen)) {
-        navigate('legal-info');
+      if (selectedTx) {
+        setSelectedTx(null);
         return true;
       }
-      if (screen === 'customize' || PHASE2_SCREENS.includes(screen)) {
-        navigate('settings');
+      if (profileSheetOpen) {
+        setProfileSheetOpen(false);
         return true;
       }
-      const tools: ScreenName[] = ['budget', 'goals', 'networth', 'split', 'lendborrow', 'recurring', 'converter', 'receipts', 'backup', 'settings'];
-      navigate(screen === 'account-detail' || screen === 'edit-account' ? 'accounts' : tools.includes(screen) ? 'tools' : 'home');
-      return true;
+      if (screen === 'onboarding') return false;
+      return goBack();
     });
     return () => sub.remove();
-  }, [screen, navigate]);
+  }, [screen, selectedTx, profileSheetOpen, goBack]);
 
   const renderScreen = () => {
+    if (screen === 'more-apps') return <MoreAppsScreen />;
+    if (screen === 'exchange-rates') return <ExchangeRatesScreen />;
+    if (screen === 'converter') return <CurrencyConverterScreen />;
+    if (screen === 'backup') return <BackupScreen />;
     if (PHASE2_SCREENS.includes(screen)) {
       return <Phase2Screens />;
     }
@@ -221,7 +225,7 @@ export const AppNavigator: React.FC = () => {
       {showBottomBar && (
         <>
           <TouchableOpacity
-            onPress={() => openNewTx('expense')}
+            onPress={() => (screen === 'accounts' ? openNewAccount() : openNewTx('expense'))}
             style={[
               styles.fab,
               {

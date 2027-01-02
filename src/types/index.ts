@@ -72,7 +72,8 @@ export type ScreenName =
   | 'privacy-policy'
   | 'changelog'
   | 'terms-of-use'
-  | 'licenses';
+  | 'licenses'
+  | 'more-apps';
 
 export interface CurrencyMeta {
   code: string;
@@ -373,6 +374,14 @@ export interface RootState {
     getStartedDismissed?: boolean;
     widgetPromoDismissed?: boolean;
   };
-  backupSettings: { encrypt: boolean; deviceAuth: boolean };
+  backupSettings: {
+    encrypt: boolean;
+    deviceAuth: boolean;
+    autoBackupEnabled?: boolean;
+    autoFolderUri?: string | null;
+    autoFileUri?: string | null;
+    autoFolderLabel?: string;
+    lastAutoBackupAt?: string | null;
+  };
   phase2?: Phase2Config;
 }

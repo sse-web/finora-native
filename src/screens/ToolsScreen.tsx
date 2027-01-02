@@ -58,6 +58,7 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx, onOpenProf
     currency,
     phase2,
     navigate,
+    goBack,
     updateRoot,
     updateProfile,
     fmtMoney,
@@ -157,7 +158,7 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx, onOpenProf
   const Header = ({ title, right }: { title: string; right?: React.ReactNode }) => (
     <View style={styles.subHeader}>
       <TouchableOpacity
-        onPress={() => navigate('tools')}
+        onPress={goBack}
         style={[styles.backBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}
       >
         <Ionicons name="arrow-back" size={20} color={theme.textPrimary} />
