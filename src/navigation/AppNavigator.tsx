@@ -122,7 +122,7 @@ export const AppNavigator: React.FC = () => {
       case 'reports':
         return <ReportsScreen />;
       case 'search':
-        return <SearchScreen onSelectTx={setSelectedTx} />;
+        return <SearchScreen onSelectTx={setSelectedTx} onOpenProfile={() => setProfileSheetOpen(true)} />;
       case 'customize':
         return <CustomizeScreen />;
       default:
