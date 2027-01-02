@@ -54,6 +54,13 @@ const PHASE2_SCREENS: ScreenName[] = [
 
 const LEGAL_SUBS: ScreenName[] = ['privacy-policy', 'terms-of-use', 'licenses'];
 
+function sheetBadgeRadius(shape: string, size: number): number {
+  if (shape === 'Circle') return size / 2;
+  if (shape === 'Square') return 6;
+  if (shape === 'Rounded') return Math.round(size * 0.28);
+  return Math.round(size * 0.34);
+}
+
 export const AppNavigator: React.FC = () => {
   const { theme, isDark, mode, roundFab, setMode } = useTheme();
   const {
@@ -126,7 +133,7 @@ export const AppNavigator: React.FC = () => {
       case 'customize':
         return <CustomizeScreen />;
       default:
-        return <ToolsScreen onSelectTx={setSelectedTx} />;
+        return <ToolsScreen onSelectTx={setSelectedTx} onOpenProfile={() => setProfileSheetOpen(true)} />;
     }
   };
 
@@ -347,8 +354,19 @@ export const AppNavigator: React.FC = () => {
                 onPress={() => handleProfileShortcut(sc.id)}
                 style={[styles.shortcutCard, { backgroundColor: theme.surfaceMuted }]}
               >
-                <Ionicons name={iconName} size={20} color={theme.brand} />
-                <Text style={{ fontWeight: '700', color: theme.textPrimary, marginTop: 6 }} numberOfLines={1}>
+                <View
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: sheetBadgeRadius(phase2.iconStyle.shape, 34),
+                    backgroundColor: theme.brandSoft,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Ionicons name={iconName} size={18} color={theme.brand} />
+                </View>
+                <Text style={{ fontSize: 12.5, fontWeight: '700', color: theme.textPrimary, marginTop: 8 }} numberOfLines={1}>
                   {titleText}
                 </Text>
               </TouchableOpacity>
@@ -356,17 +374,53 @@ export const AppNavigator: React.FC = () => {
           })}
         </View>
 
-        <TouchableOpacity
-          onPress={() => {
-            setProfileSheetOpen(false);
-            navigate('settings');
-          }}
-          style={[styles.settingsBar, { backgroundColor: theme.surfaceMuted }]}
-        >
-          <Ionicons name="settings-outline" size={20} color={theme.textPrimary} />
-          <Text style={{ fontWeight: '700', color: theme.textPrimary, flex: 1 }}>Settings</Text>
-          <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
-        </TouchableOpacity>
+        <View style={{ gap: 8 }}>
+          <TouchableOpacity
+            onPress={() => {
+              setProfileSheetOpen(false);
+              navigate('seasons-festivals');
+            }}
+            style={[styles.settingsBar, { backgroundColor: theme.surfaceMuted }]}
+          >
+            <View
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: sheetBadgeRadius(phase2.iconStyle.shape, 32),
+                backgroundColor: theme.brandSoft,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="snow-outline" size={16} color={theme.brand} />
+            </View>
+            <Text style={{ fontWeight: '700', color: theme.textPrimary, flex: 1 }}>Seasons, Festivals & Weather</Text>
+            <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => {
+              setProfileSheetOpen(false);
+              navigate('settings');
+            }}
+            style={[styles.settingsBar, { backgroundColor: theme.surfaceMuted }]}
+          >
+            <View
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: sheetBadgeRadius(phase2.iconStyle.shape, 32),
+                backgroundColor: theme.brandSoft,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="settings-outline" size={16} color={theme.brand} />
+            </View>
+            <Text style={{ fontWeight: '700', color: theme.textPrimary, flex: 1 }}>Settings</Text>
+            <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
+          </TouchableOpacity>
+        </View>
       </BottomSheetModal>
 
       {/* Transaction Detail Sheet */}
@@ -378,7 +432,7 @@ export const AppNavigator: React.FC = () => {
         {selectedTx && txCat && (
           <View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 }}>
-              <View style={[styles.txIcon, { backgroundColor: txCat.bg }]}>
+              <View style={[styles.txIcon, { backgroundColor: txCat.bg, borderRadius: sheetBadgeRadius(phase2.iconStyle.shape, 44) }]}>
                 <Ionicons name={txCat.icon as keyof typeof Ionicons.glyphMap} size={22} color={txCat.text} />
               </View>
               <View style={{ flex: 1 }}>

@@ -28,7 +28,7 @@ import { decryptBackup, encryptBackup, isEncryptedBackup, MIN_PASSPHRASE } from 
 import { readCsv } from '../services/csv';
 import { checkForUpdates } from '../services/updater';
 import { resolveAmbientEffect } from '../services/weatherAmbient';
-import type { HomeWidgetsConfig, ScreenName, Transaction } from '../types';
+import type { ScreenName, Transaction } from '../types';
 
 const SUGGESTED_GOALS = [
   { name: 'Emergency Fund', target: 100000, icon: 'shield-checkmark-outline', bg: '#ECFDF5', text: '#047857' },
@@ -37,23 +37,21 @@ const SUGGESTED_GOALS = [
   { name: 'Tax & Insurance Reserve', target: 50000, icon: 'document-text-outline', bg: '#F3E8FF', text: '#6D28D9' },
 ];
 
-const WIDGET_LABELS: { key: keyof HomeWidgetsConfig; label: string; sub: string }[] = [
-  { key: 'safeDay', label: 'Safe-to-Spend Daily', sub: 'Daily budget allowance card' },
-  { key: 'netWorth', label: 'Net Worth Strip', sub: 'Assets minus liabilities overview' },
-  { key: 'calendar', label: 'Spending Calendar', sub: 'Monthly activity heatmap' },
-  { key: 'lendBorrow', label: 'Lend & Borrow', sub: 'Pending IOUs & split balances' },
-  { key: 'goals', label: 'Savings Goals', sub: 'Top active goal progress' },
-  { key: 'labels', label: 'Smart Labels', sub: 'Filterable tag chips on Home' },
-  { key: 'habits', label: 'Spending Habits', sub: 'Top category trend callout' },
-  { key: 'templates', label: 'Quick Templates', sub: '1-tap frequent expense logger' },
-];
 
 interface ToolsScreenProps {
   onSelectTx: (tx: Transaction) => void;
+  onOpenProfile?: () => void;
 }
 
-export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
-  const { theme } = useTheme();
+function badgeRadiusFor(shape: string, size: number): number {
+  if (shape === 'Circle') return size / 2;
+  if (shape === 'Square') return 6;
+  if (shape === 'Rounded') return Math.round(size * 0.28);
+  return Math.round(size * 0.34); // Squircle / default
+}
+
+export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx, onOpenProfile }) => {
+  const { theme, cardRadius, isDark } = useTheme();
   const {
     root,
     profile,
@@ -172,46 +170,80 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
   );
 
   // =========================================================================
-  // 1. TOOLS HUB
+  // 1. TOOLS HUB (HTML Demo Money & Tools 1-to-1)
   // =========================================================================
+  const iconShapeRadius = badgeRadiusFor(phase2.iconStyle.shape, 38);
   if (screen === 'tools') {
-    const items: { screen: ScreenName; title: string; sub: string; icon: string; bg: string; tint: string }[] = [
-      { screen: 'budget', title: 'Monthly Budget', sub: 'Limits & safe daily spend', icon: 'pie-chart-outline', bg: '#ECFDF5', tint: '#0F7653' },
-      { screen: 'goals', title: 'Savings Goals', sub: `${profile.goals.length} active targets`, icon: 'trophy-outline', bg: '#FEF3C7', tint: '#B45309' },
-      { screen: 'networth', title: 'Net Worth', sub: 'Assets, loans & EMIs', icon: 'trending-up-outline', bg: '#E0F2FE', tint: '#0369A1' },
-      { screen: 'split', title: 'Split Bill', sub: 'Tip & group share calc', icon: 'people-outline', bg: '#F3E8FF', tint: '#6D28D9' },
-      { screen: 'lendborrow', title: 'Lend & Borrow', sub: 'Track pending IOUs', icon: 'swap-horizontal-outline', bg: '#FFE4E6', tint: '#BE123C' },
-      { screen: 'recurring', title: 'Recurring Bills', sub: `${profile.recurring.length} scheduled bills`, icon: 'repeat-outline', bg: '#CCFBF1', tint: '#0F766E' },
-      { screen: 'converter', title: 'Currency FX', sub: 'Live rate converter', icon: 'globe-outline', bg: '#E0E7FF', tint: '#4338CA' },
-      { screen: 'receipts', title: 'Receipts Vault', sub: 'Attached bills & files', icon: 'receipt-outline', bg: '#FEF9C3', tint: '#A16207' },
-      { screen: 'backup', title: 'Data & Backup', sub: 'JSON export & recovery', icon: 'cloud-upload-outline', bg: '#DCFCE7', tint: '#15803D' },
-      { screen: 'settings', title: 'Settings', sub: 'Theme, labels & widgets', icon: 'settings-outline', bg: '#F1F5F9', tint: '#334155' },
+    const items: { screen: ScreenName; title: string; sub: string; icon: keyof typeof Ionicons.glyphMap; tint?: string; bg?: string }[] = [
+      { screen: 'budget', title: 'Monthly Budget', sub: 'Limits & safe daily spend', icon: 'pie-chart-outline' },
+      { screen: 'goals', title: 'Savings Goals', sub: `${profile.goals.length} active targets`, icon: 'flag-outline' },
+      { screen: 'networth', title: 'Net Worth', sub: `${profile.assets.length} assets · ${profile.loans.length} loans`, icon: 'trending-up-outline' },
+      { screen: 'split', title: 'Bill Splitter', sub: 'Tip & group share calc', icon: 'people-outline' },
+      { screen: 'lendborrow', title: 'Lend & Borrow', sub: `${profile.lendBorrow.filter((l) => !l.settled).length} open IOUs`, icon: 'swap-horizontal-outline' },
+      { screen: 'recurring', title: 'Recurring Bills', sub: `${profile.recurring.length} scheduled`, icon: 'repeat-outline' },
+      { screen: 'converter', title: 'Currency FX', sub: `${phase2.exchangeRates.length} saved pairs`, icon: 'globe-outline' },
+      { screen: 'receipts', title: 'Receipt Gallery', sub: 'Attached bills & files', icon: 'receipt-outline' },
+      { screen: 'backup', title: 'Data & Backup', sub: 'Encrypted JSON & CSV', icon: 'cloud-upload-outline' },
+      { screen: 'seasons-festivals', title: 'Weather & Seasons', sub: phase2.ambient.enabled ? resolveAmbientEffect(phase2.ambient).pillText : 'Ambient off', icon: 'snow-outline' },
+      { screen: 'widgets-gallery', title: 'Home Widgets', sub: `${Object.values(phase2.addedWidgets).filter(Boolean).length} of 10 active`, icon: 'apps-outline' },
+      { screen: 'settings', title: 'Settings', sub: 'Theme, layout & legal', icon: 'settings-outline' },
     ];
 
     return (
       <ScrollView
         style={[styles.container, { backgroundColor: theme.bg }]}
-        contentContainerStyle={{ padding: 16, paddingBottom: 110 }}
+        contentContainerStyle={{ padding: 18, paddingBottom: 112 }}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={[styles.pageTitle, { color: theme.textPrimary }]}>Tools & Utilities</Text>
-        <Text style={[styles.pageSub, { color: theme.textSecondary }]}>
-          Everything to plan, track, and protect your finances.
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+          <View>
+            <Text style={[styles.pageTitle, { color: theme.textPrimary, fontSize: 22 }]}>Money & Tools</Text>
+            <Text style={{ fontSize: 12, color: theme.textMuted, marginTop: 2 }}>
+              Plan, analyze, and customize your finances
+            </Text>
+          </View>
+          <TouchableOpacity
+            onPress={() => navigate('settings')}
+            style={[styles.backBtn, { backgroundColor: theme.surface, borderColor: theme.border, borderRadius: 14 }]}
+          >
+            <Ionicons name="settings-outline" size={19} color={theme.textPrimary} />
+          </TouchableOpacity>
+        </View>
 
         <View style={styles.hubGrid}>
           {items.map((item) => (
             <TouchableOpacity
               key={item.screen}
               onPress={() => navigate(item.screen)}
-              style={[styles.hubCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
-              activeOpacity={0.85}
+              style={[
+                styles.hubCard,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: theme.border,
+                  borderRadius: cardRadius,
+                },
+              ]}
+              activeOpacity={0.82}
             >
-              <View style={[styles.hubIconWrap, { backgroundColor: item.bg }]}>
-                <Ionicons name={item.icon as keyof typeof Ionicons.glyphMap} size={22} color={item.tint} />
+              <View
+                style={[
+                  styles.hubIconWrap,
+                  {
+                    backgroundColor: theme.brandSoft,
+                    borderRadius: iconShapeRadius,
+                    width: 38,
+                    height: 38,
+                  },
+                ]}
+              >
+                <Ionicons name={item.icon} size={19} color={theme.brand} />
               </View>
-              <Text style={[styles.hubTitle, { color: theme.textPrimary }]}>{item.title}</Text>
-              <Text style={[styles.hubSub, { color: theme.textMuted }]}>{item.sub}</Text>
+              <Text style={[styles.hubTitle, { color: theme.textPrimary, fontSize: 13.5 }]} numberOfLines={1}>
+                {item.title}
+              </Text>
+              <Text style={[styles.hubSub, { color: theme.textMuted, fontSize: 11 }]} numberOfLines={1}>
+                {item.sub}
+              </Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -1366,65 +1398,177 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
   }
 
   // =========================================================================
-  // 11. SETTINGS (PHASE 2 COMPLETE — NO PRO SYSTEM, DEDICATED PAGES)
+  // 11. SETTINGS (100% HTML DEMO PARITY — NO PRO SYSTEM, SHAPED ICON BADGES)
   // =========================================================================
   const appVersion = Constants.expoConfig?.version || '2.0.0';
   const buildNumber = String(Constants.expoConfig?.android?.versionCode || 20000);
   const ambientInfo = resolveAmbientEffect(phase2.ambient);
+  const rowBadgeRadius = badgeRadiusFor(phase2.iconStyle.shape, 36);
 
   const SettingsNavRow = ({
     icon,
     title,
     sub,
     target,
+    badge,
+    onPress,
     last = false,
   }: {
     icon: keyof typeof Ionicons.glyphMap;
     title: string;
     sub: string;
-    target: ScreenName;
+    target?: ScreenName;
+    badge?: string;
+    onPress?: () => void;
     last?: boolean;
   }) => (
     <TouchableOpacity
-      onPress={() => navigate(target)}
-      style={[styles.actionRow, last ? { borderBottomWidth: 0 } : { borderBottomColor: theme.border }]}
+      onPress={onPress || (() => target && navigate(target))}
+      style={[
+        styles.actionRow,
+        { paddingHorizontal: 14 },
+        last ? { borderBottomWidth: 0 } : { borderBottomColor: theme.border, borderBottomWidth: StyleSheet.hairlineWidth },
+      ]}
+      activeOpacity={0.78}
     >
-      <Ionicons name={icon} size={20} color={theme.brand} />
+      <View
+        style={{
+          width: 36,
+          height: 36,
+          borderRadius: rowBadgeRadius,
+          backgroundColor: theme.brandSoft,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Ionicons name={icon} size={18} color={theme.brand} />
+      </View>
       <View style={{ flex: 1 }}>
-        <Text style={{ fontWeight: '700', color: theme.textPrimary }}>{title}</Text>
-        <Text style={{ fontSize: 12, color: theme.textMuted }} numberOfLines={1}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Text style={{ fontSize: 13.5, fontWeight: '700', color: theme.textPrimary }}>{title}</Text>
+          {!!badge && (
+            <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: theme.brandSoft }}>
+              <Text style={{ fontSize: 9.5, fontWeight: '800', color: theme.brand }}>{badge}</Text>
+            </View>
+          )}
+        </View>
+        <Text style={{ fontSize: 11.5, color: theme.textMuted, marginTop: 1 }} numberOfLines={1}>
           {sub}
         </Text>
       </View>
-      <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
+      <Ionicons name="chevron-forward" size={17} color={theme.textMuted} />
     </TouchableOpacity>
+  );
+
+  const SectionLabel = ({ text }: { text: string }) => (
+    <Text
+      style={{
+        fontSize: 12,
+        fontWeight: '800',
+        color: theme.textMuted,
+        marginBottom: 8,
+        marginTop: 6,
+        marginLeft: 4,
+        letterSpacing: 0.2,
+      }}
+    >
+      {text}
+    </Text>
   );
 
   return (
     <View style={[styles.container, { backgroundColor: theme.bg }]}>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
+      <ScrollView
+        contentContainerStyle={{ padding: 16, paddingBottom: 48 }}
+        showsVerticalScrollIndicator={false}
+      >
         <Header title="Settings" />
 
-        {/* Appearance & Personalization */}
-        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <Text style={[styles.sectionHead, { color: theme.textPrimary, marginTop: 0 }]}>
-            Appearance & Personalization
-          </Text>
+        {/* Profile Summary Card */}
+        <TouchableOpacity
+          onPress={() => (onOpenProfile ? onOpenProfile() : setCurrencySheet(true))}
+          style={[
+            styles.card,
+            {
+              backgroundColor: theme.surface,
+              borderColor: theme.border,
+              borderRadius: cardRadius,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+              padding: 14,
+            },
+          ]}
+          activeOpacity={0.85}
+        >
+          <LinearGradient
+            colors={[theme.brand, theme.brandDark || '#0A5C40']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 22,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 14 }}>
+              {profile.name.slice(0, 2).toUpperCase()}
+            </Text>
+          </LinearGradient>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 15, fontWeight: '800', color: theme.textPrimary }}>{profile.name}</Text>
+            <Text style={{ fontSize: 12, color: theme.textMuted, marginTop: 1 }}>
+              Currency: {currency.code} · {phase2.formats.language}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
+        </TouchableOpacity>
+
+        {/* 1. Appearance & Customization */}
+        <SectionLabel text="Appearance & Customization" />
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: theme.surface,
+              borderColor: theme.border,
+              borderRadius: cardRadius,
+              padding: 0,
+              overflow: 'hidden',
+            },
+          ]}
+        >
+          <SettingsNavRow
+            icon="color-palette-outline"
+            title="Customize"
+            sub="Theme, colors, corners, AMOLED black & 48 app icons"
+            target="customize"
+          />
           <SettingsNavRow
             icon="snow-outline"
-            title="Seasons, Festivals & Live Weather"
-            sub={
-              phase2.ambient.enabled
-                ? `${ambientInfo.emoji} ${ambientInfo.subtitle}`
-                : 'Ambient effects paused'
-            }
+            title="Seasons, Festivals & Weather"
+            sub={phase2.ambient.enabled ? `${ambientInfo.emoji} ${ambientInfo.subtitle}` : 'Ambient animations off'}
             target="seasons-festivals"
           />
           <SettingsNavRow
-            icon="color-palette-outline"
-            title="Customize Theme & App Icon"
-            sub="AMOLED black, 9 color styles, corners, FAB & 48 Finora logos"
-            target="customize"
+            icon="apps-outline"
+            title="Widgets"
+            sub={`${Object.values(phase2.addedWidgets).filter(Boolean).length} of 10 Home Screen widgets active`}
+            target="widgets-gallery"
+          />
+          <SettingsNavRow
+            icon="sparkles-outline"
+            title="Formats & Suggestions"
+            sub={`${phase2.formats.language} · ${phase2.formats.shortAmounts ? 'Short amounts' : 'Full amounts'} · Autofill`}
+            target="formats"
+          />
+          <SettingsNavRow
+            icon="menu-outline"
+            title="Navigation Bar"
+            sub={phase2.navBar.customEnabled ? `${phase2.navBar.style} · ${phase2.navBar.destinations.length} tabs` : 'Default Material You bar'}
+            target="nav-bar"
           />
           <SettingsNavRow
             icon="home-outline"
@@ -1433,63 +1577,64 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
             target="home-layout"
           />
           <SettingsNavRow
-            icon="menu-outline"
-            title="Navigation Bar"
-            sub={
-              phase2.navBar.customEnabled
-                ? `${phase2.navBar.style} · ${phase2.navBar.destinations.length} tabs`
-                : 'Default Material You bar'
-            }
-            target="nav-bar"
+            icon="flash-outline"
+            title="Profile Shortcuts"
+            sub={`${phase2.profileShortcuts.length} active shortcuts in Profile menu`}
+            target="profile-shortcuts"
           />
           <SettingsNavRow
             icon="shapes-outline"
             title="Icons & Visuals"
-            sub={`${phase2.iconStyle.shape} shape · ${phase2.iconStyle.filled ? 'Filled' : 'Outlined'}`}
+            sub={`${phase2.iconStyle.shape} · ${phase2.iconStyle.filled ? 'Filled' : 'Outlined'} · W${phase2.iconStyle.weight}`}
             target="icon-style"
           />
           <SettingsNavRow
             icon="list-outline"
             title="Transaction Row Layout"
-            sub={phase2.txRowLayout.compactRows ? 'Compact density' : 'Comfortable density · custom badges'}
+            sub={phase2.txRowLayout.compactRows ? 'Compact rows · metadata chips' : 'Standard rows · metadata chips'}
             target="tx-row-layout"
           />
           <SettingsNavRow
-            icon="apps-outline"
-            title="Home Screen Widgets"
-            sub={`${Object.values(phase2.addedWidgets).filter(Boolean).length} of 10 widgets active`}
-            target="widgets-gallery"
-          />
-          <SettingsNavRow
-            icon="flash-outline"
-            title="Profile Shortcuts"
-            sub={`${phase2.profileShortcuts.length} quick actions in Profile sheet`}
-            target="profile-shortcuts"
+            icon="reorder-three-outline"
+            title="Reorder Accounts"
+            sub={`${profile.accounts.filter((a) => !a.archived).length} active accounts`}
+            target="reorder-accounts"
             last
           />
         </View>
 
-        {/* Preferences & Currency */}
-        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <Text style={[styles.sectionHead, { color: theme.textPrimary, marginTop: 0 }]}>
-            Preferences & Formats
-          </Text>
+        {/* 2. Money & Tools */}
+        <SectionLabel text="Money & Tools" />
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: theme.surface,
+              borderColor: theme.border,
+              borderRadius: cardRadius,
+              padding: 0,
+              overflow: 'hidden',
+            },
+          ]}
+        >
           <SettingsNavRow
-            icon="language-outline"
-            title="Formats, Language & Autofill"
-            sub={`${phase2.formats.language} · ${phase2.formats.weekStart} · ${phase2.formats.shortAmounts ? 'Short amounts' : 'Full amounts'}`}
-            target="formats"
+            icon="cash-outline"
+            title="Default Currency"
+            sub={`${currency.name} (${currency.code})`}
+            onPress={() => setCurrencySheet(true)}
           />
-          <TouchableOpacity onPress={() => setCurrencySheet(true)} style={[styles.actionRow, { borderBottomColor: theme.border }]}>
-            <Ionicons name="cash-outline" size={20} color={theme.brand} />
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontWeight: '700', color: theme.textPrimary }}>Default Currency</Text>
-              <Text style={{ fontSize: 12, color: theme.textMuted }}>
-                {currency.name} ({currency.code})
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
-          </TouchableOpacity>
+          <SettingsNavRow
+            icon="calendar-outline"
+            title="Payday Cycle"
+            sub={paydayLabel(paydayId(profile.paydayMode))}
+            onPress={() => setPaydaySheet(true)}
+          />
+          <SettingsNavRow
+            icon="pricetags-outline"
+            title="Manage Labels"
+            sub={`${profile.labels.length} tags configured`}
+            onPress={() => setLabelsSheet(true)}
+          />
           <SettingsNavRow
             icon="swap-horizontal-outline"
             title="Exchange Rates"
@@ -1497,34 +1642,29 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
             target="exchange-rates"
           />
           <SettingsNavRow
-            icon="reorder-three-outline"
-            title="Reorder Accounts"
-            sub={`${profile.accounts.filter((a) => !a.archived).length} active accounts`}
-            target="reorder-accounts"
+            icon="desktop-outline"
+            title="Desktop Web Companion"
+            sub="Manage transactions from your browser over Wi-Fi"
+            badge="Beta"
+            target="web-companion"
+            last
           />
-          <TouchableOpacity onPress={() => setPaydaySheet(true)} style={[styles.actionRow, { borderBottomColor: theme.border }]}>
-            <Ionicons name="calendar-outline" size={20} color={theme.brand} />
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontWeight: '700', color: theme.textPrimary }}>Payday Cycle</Text>
-              <Text style={{ fontSize: 12, color: theme.textMuted }}>{paydayLabel(paydayId(profile.paydayMode))}</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => setLabelsSheet(true)} style={[styles.actionRow, { borderBottomWidth: 0 }]}>
-            <Ionicons name="pricetags-outline" size={20} color={theme.brand} />
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontWeight: '700', color: theme.textPrimary }}>Manage Labels</Text>
-              <Text style={{ fontSize: 12, color: theme.textMuted }}>{profile.labels.length} tags configured</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
-          </TouchableOpacity>
         </View>
 
-        {/* Security, Companion & Labs */}
-        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <Text style={[styles.sectionHead, { color: theme.textPrimary, marginTop: 0 }]}>
-            Security, Sync & Labs
-          </Text>
+        {/* 3. Security, Backup & Privacy */}
+        <SectionLabel text="Security, Backup & Privacy" />
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: theme.surface,
+              borderColor: theme.border,
+              borderRadius: cardRadius,
+              padding: 0,
+              overflow: 'hidden',
+            },
+          ]}
+        >
           <SettingsNavRow
             icon="lock-closed-outline"
             title="Security & Reminders"
@@ -1532,21 +1672,20 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
             target="security-reminders"
           />
           <SettingsNavRow
-            icon="desktop-outline"
-            title="Desktop Web Companion"
-            sub="Local Wi-Fi browser access to your ledger"
-            target="web-companion"
+            icon="cloud-upload-outline"
+            title="Data & Backup"
+            sub="Encrypted snapshots, JSON export, CSV & recovery"
+            target="backup"
           />
-          <SettingsNavRow
-            icon="flask-outline"
-            title="Finora Labs"
-            sub="Widget privacy mask & background opacity"
-            target="labs"
-          />
-          <View style={[styles.switchRow, { borderBottomColor: theme.border }]}>
+          <View
+            style={[
+              styles.switchRow,
+              { paddingHorizontal: 14, borderBottomColor: theme.border, borderBottomWidth: StyleSheet.hairlineWidth },
+            ]}
+          >
             <View style={{ flex: 1 }}>
-              <Text style={{ fontWeight: '700', color: theme.textPrimary }}>Daily Reminder</Text>
-              <Text style={{ fontSize: 12, color: theme.textMuted }}>Evening nudge to log expenses</Text>
+              <Text style={{ fontSize: 13.5, fontWeight: '700', color: theme.textPrimary }}>Daily Reminder</Text>
+              <Text style={{ fontSize: 11.5, color: theme.textMuted }}>Evening nudge to log expenses</Text>
             </View>
             <Switch
               value={root.prefs.dailyReminder}
@@ -1554,10 +1693,10 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
               trackColor={{ true: theme.brand }}
             />
           </View>
-          <View style={[styles.switchRow, { borderBottomWidth: 0 }]}>
+          <View style={[styles.switchRow, { paddingHorizontal: 14, borderBottomWidth: 0 }]}>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontWeight: '700', color: theme.textPrimary }}>App Lock</Text>
-              <Text style={{ fontSize: 12, color: theme.textMuted }}>Lock Finora when backgrounded</Text>
+              <Text style={{ fontSize: 13.5, fontWeight: '700', color: theme.textPrimary }}>App Lock</Text>
+              <Text style={{ fontSize: 11.5, color: theme.textMuted }}>Lock Finora when backgrounded</Text>
             </View>
             <Switch
               value={root.prefs.appLock}
@@ -1571,55 +1710,74 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
           </View>
         </View>
 
-        {/* Customize Home Cards */}
-        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <Text style={[styles.sectionHead, { color: theme.textPrimary, marginTop: 0 }]}>Customize Home Cards</Text>
-          {WIDGET_LABELS.map((w, idx) => (
-            <View
-              key={w.key}
-              style={[styles.switchRow, idx === WIDGET_LABELS.length - 1 ? { borderBottomWidth: 0 } : { borderBottomColor: theme.border }]}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontWeight: '700', color: theme.textPrimary }}>{w.label}</Text>
-                <Text style={{ fontSize: 12, color: theme.textMuted }}>{w.sub}</Text>
-              </View>
-              <Switch
-                value={root.homeWidgets[w.key]}
-                onValueChange={(v) =>
-                  updateRoot((r) => ({ ...r, homeWidgets: { ...r.homeWidgets, [w.key]: v } }))
-                }
-                trackColor={{ true: theme.brand }}
-              />
-            </View>
-          ))}
-        </View>
-
-        {/* About, Changelog & Legal (Dedicated In-App Pages) */}
-        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <Text style={[styles.sectionHead, { color: theme.textPrimary, marginTop: 0 }]}>About & Updates</Text>
-
-          <TouchableOpacity
+        {/* 4. Labs, Support & Community */}
+        <SectionLabel text="Labs, Support & Community" />
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: theme.surface,
+              borderColor: theme.border,
+              borderRadius: cardRadius,
+              padding: 0,
+              overflow: 'hidden',
+            },
+          ]}
+        >
+          <SettingsNavRow
+            icon="flask-outline"
+            title="Finora Labs"
+            sub="Widget privacy mask & background opacity"
+            badge="Beta"
+            target="labs"
+          />
+          <SettingsNavRow
+            icon="cloud-download-outline"
+            title={checkingUpdate ? 'Checking for updates...' : 'Check for Updates'}
+            sub="SSE Differential Updater"
             onPress={async () => {
               setCheckingUpdate(true);
               const res = await checkForUpdates();
               setCheckingUpdate(false);
-              if (res) {
-                showToast(`Update v${res.version} available!`);
-              } else {
-                showToast('Finora is up to date');
-              }
+              if (res) showToast(`Update v${res.version} available!`);
+              else showToast('Finora is up to date');
             }}
-            style={[styles.actionRow, { borderBottomColor: theme.border }]}
-          >
-            <Ionicons name="cloud-download-outline" size={20} color={theme.brand} />
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontWeight: '700', color: theme.textPrimary }}>
-                {checkingUpdate ? 'Checking for updates...' : 'Check for Updates'}
-              </Text>
-              <Text style={{ fontSize: 12, color: theme.textMuted }}>SSE Differential Updater</Text>
-            </View>
-          </TouchableOpacity>
+          />
+          <SettingsNavRow
+            icon="chatbubble-ellipses-outline"
+            title="Feedback & Beta"
+            sub="Help shape Finora or join beta testing"
+            target="feedback-beta"
+          />
+          <SettingsNavRow
+            icon="share-social-outline"
+            title="Share Finora"
+            sub="Invite friends to track finances privately"
+            onPress={() => Share.share({ message: 'Manage your finances cleanly offline with Finora!' })}
+          />
+          <SettingsNavRow
+            icon="grid-outline"
+            title="More SSE Apps"
+            sub="FocusFlow, SSE Vault, SSE To-Do, SSE Connect"
+            target="more-apps"
+            last
+          />
+        </View>
 
+        {/* 5. About, Changelog & Legal (Dedicated In-App Pages) */}
+        <SectionLabel text="About & Legal" />
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: theme.surface,
+              borderColor: theme.border,
+              borderRadius: cardRadius,
+              padding: 0,
+              overflow: 'hidden',
+            },
+          ]}
+        >
           <SettingsNavRow
             icon="sparkles-outline"
             title="Changelog"
@@ -1635,34 +1793,21 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
           <SettingsNavRow
             icon="document-text-outline"
             title="Legal & Info"
-            sub="Privacy Policy, Terms of Use & Open-Source Licenses"
+            sub="Terms of Use & Open-Source Licenses"
             target="legal-info"
           />
-          <SettingsNavRow
-            icon="chatbubble-ellipses-outline"
-            title="Feedback & Beta"
-            sub="Send feedback or join beta testing"
-            target="feedback-beta"
-          />
-
-          <TouchableOpacity
-            onPress={() => Share.share({ message: 'Manage your finances cleanly offline with Finora!' })}
-            style={[styles.actionRow, { borderBottomColor: theme.border }]}
+          <View
+            style={[
+              styles.actionRow,
+              { paddingHorizontal: 14, borderBottomColor: theme.border, borderBottomWidth: StyleSheet.hairlineWidth },
+            ]}
           >
-            <Ionicons name="share-social-outline" size={20} color={theme.brand} />
-            <Text style={{ flex: 1, fontWeight: '700', color: theme.textPrimary }}>Share Finora</Text>
-          </TouchableOpacity>
-
-          <View style={[styles.actionRow, { borderBottomColor: theme.border }]}>
-            <Ionicons name="information-circle-outline" size={20} color={theme.textMuted} />
-            <Text style={{ flex: 1, fontWeight: '600', color: theme.textPrimary }}>Version</Text>
-            <Text style={{ color: theme.textSecondary, fontWeight: '700' }}>v{appVersion}</Text>
+            <Text style={{ flex: 1, fontSize: 13.5, fontWeight: '700', color: theme.textPrimary }}>Version</Text>
+            <Text style={{ fontSize: 12.5, color: theme.textMuted, fontWeight: '700' }}>v{appVersion}</Text>
           </View>
-
-          <View style={[styles.actionRow, { borderBottomWidth: 0 }]}>
-            <Ionicons name="code-slash-outline" size={20} color={theme.textMuted} />
-            <Text style={{ flex: 1, fontWeight: '600', color: theme.textPrimary }}>Build Number</Text>
-            <Text style={{ color: theme.textSecondary, fontWeight: '700' }}>{buildNumber}</Text>
+          <View style={[styles.actionRow, { paddingHorizontal: 14, borderBottomWidth: 0 }]}>
+            <Text style={{ flex: 1, fontSize: 13.5, fontWeight: '700', color: theme.textPrimary }}>Build Number</Text>
+            <Text style={{ fontSize: 12.5, color: theme.textMuted, fontWeight: '700' }}>{buildNumber}</Text>
           </View>
         </View>
       </ScrollView>
@@ -1687,7 +1832,14 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
       </BottomSheetModal>
 
       <BottomSheetModal visible={paydaySheet} title="Select Payday Cycle" onClose={() => setPaydaySheet(false)}>
-        <PaydayPicker value={profile.paydayMode} onPick={(m) => { updateProfile((p) => ({ ...p, paydayMode: m })); setPaydaySheet(false); showToast('Payday cycle updated'); }} />
+        <PaydayPicker
+          value={profile.paydayMode}
+          onPick={(m) => {
+            updateProfile((p) => ({ ...p, paydayMode: m }));
+            setPaydaySheet(false);
+            showToast('Payday cycle updated');
+          }}
+        />
       </BottomSheetModal>
 
       <BottomSheetModal visible={labelsSheet} title="Manage Labels" onClose={() => setLabelsSheet(false)}>
@@ -1726,7 +1878,6 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
           ))}
         </View>
       </BottomSheetModal>
-
     </View>
   );
 };
