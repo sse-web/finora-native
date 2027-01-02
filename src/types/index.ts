@@ -13,6 +13,25 @@ export type TxType = 'expense' | 'income' | 'transfer';
 export type AccountTypeId = 'Bank' | 'Cash' | 'Credit card' | 'Savings';
 export type AccountViewMode = 'carousel' | 'grid' | 'compact' | 'grouped' | 'stacked';
 
+export type AmbientMode =
+  | 'auto'
+  | 'winter'
+  | 'spring'
+  | 'summer'
+  | 'monsoon'
+  | 'autumn'
+  | 'new-year'
+  | 'holi'
+  | 'diwali'
+  | 'christmas'
+  | 'eid'
+  | 'tricolor';
+
+export type AmbientIntensity = 'subtle' | 'balanced' | 'festive';
+export type HomeBalanceStyle = 'Bold' | 'Frosted' | 'Colourful';
+export type HomeOverviewStyle = 'Glance' | 'Detailed' | 'Classic';
+export type NavBarStyle = 'Material You' | 'Liquid glass' | 'Floating pill';
+
 export type ScreenName =
   | 'onboarding'
   | 'home'
@@ -33,7 +52,27 @@ export type ScreenName =
   | 'receipts'
   | 'backup'
   | 'settings'
-  | 'customize';
+  | 'customize'
+  // Phase 2 screens & dedicated pages
+  | 'seasons-festivals'
+  | 'widgets-gallery'
+  | 'formats'
+  | 'nav-bar'
+  | 'home-layout'
+  | 'profile-shortcuts'
+  | 'icon-style'
+  | 'tx-row-layout'
+  | 'reorder-accounts'
+  | 'exchange-rates'
+  | 'web-companion'
+  | 'security-reminders'
+  | 'labs'
+  | 'feedback-beta'
+  | 'legal-info'
+  | 'privacy-policy'
+  | 'changelog'
+  | 'terms-of-use'
+  | 'licenses';
 
 export interface CurrencyMeta {
   code: string;
@@ -149,6 +188,113 @@ export interface LoanItem {
   emi: number;
 }
 
+export interface ExchangeRateItem {
+  id: string;
+  from: string;
+  to: string;
+  rate: number;
+  updated: string;
+}
+
+export interface Phase2Config {
+  addedWidgets: Record<string, boolean>;
+  formats: {
+    language: string;
+    calendarFormat: string;
+    weekStart: string;
+    monthStartDay: number;
+    monthLastWorkingDay: boolean;
+    fyStartMonth: string;
+    shortAmounts: boolean;
+    allowDecimals: boolean;
+    hideKeyboard: boolean;
+    pickerStyle: 'sheet' | 'inline';
+    outlinedPills: boolean;
+    largePills: boolean;
+    autofill: {
+      enabled: boolean;
+      names: boolean;
+      amount: boolean;
+      txType: boolean;
+      account: boolean;
+      category: boolean;
+      description: boolean;
+      labels: boolean;
+      place: boolean;
+      person: boolean;
+    };
+  };
+  navBar: {
+    customEnabled: boolean;
+    style: NavBarStyle;
+    align: 'Center' | 'Left' | 'Right';
+    fabPos: 'Default FAB' | 'Embedded' | 'Center docked';
+    itemContent: 'Icon and label' | 'Icon only';
+    labelVisibility: 'Always show' | 'Selected only';
+    labelPos: 'Below' | 'Right';
+    indicatorShape: 'Full pill' | 'Circle' | 'Underline';
+    selectedStyle: 'Translucent' | 'Solid';
+    barBg: 'Solid' | 'Translucent' | 'Blur';
+    barOpacity: number;
+    barHeight: number;
+    destinations: ScreenName[];
+  };
+  homeLayout: {
+    balanceStyle: HomeBalanceStyle;
+    overviewStyle: HomeOverviewStyle;
+  };
+  profileShortcuts: string[];
+  iconStyle: {
+    filled: boolean;
+    weight: number;
+    opticalSize: number;
+    grade: number;
+    shape: string;
+  };
+  txRowLayout: {
+    showDate: boolean;
+    showTime: boolean;
+    showAccount: boolean;
+    showLabels: boolean;
+    showBudget: boolean;
+    showLendBorrow: boolean;
+    showPlaces: boolean;
+    showPeople: boolean;
+    showImageIndicator: boolean;
+    showExcludedIndicator: boolean;
+    compactRows: boolean;
+  };
+  exchangeRates: ExchangeRateItem[];
+  security: {
+    fingerprint: boolean;
+    pinEnabled: boolean;
+    pinCode: string;
+    reminderLead: string;
+    budgetAlerts: boolean;
+    quietHours: boolean;
+    quietStart: string;
+    quietEnd: string;
+    vibration: boolean;
+  };
+  labs: {
+    hideWidgetAmounts: boolean;
+    widgetBgOpacity: number;
+  };
+  ambient: {
+    enabled: boolean;
+    mode: AmbientMode;
+    intensity: AmbientIntensity;
+    liveWeatherEnabled: boolean;
+    city: string;
+    lat: number | null;
+    lon: number | null;
+    lastWeatherCode: number | null;
+    lastTempC: number | null;
+    lastWeatherLabel: string;
+    lastFetchedAt: number;
+  };
+}
+
 export interface ProfileData {
   id: string;
   name: string;
@@ -177,7 +323,6 @@ export interface HomeWidgetsConfig {
   labels: boolean;
   habits: boolean;
   templates: boolean;
-  // Phase 1 Bento Grid extended cards (optional for legacy backup compatibility)
   accountsCard?: boolean;
   reportsCard?: boolean;
   budgetsCard?: boolean;
@@ -229,4 +374,5 @@ export interface RootState {
     widgetPromoDismissed?: boolean;
   };
   backupSettings: { encrypt: boolean; deviceAuth: boolean };
+  phase2?: Phase2Config;
 }

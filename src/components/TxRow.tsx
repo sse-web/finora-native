@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useFinora } from '../context/FinoraContext';
+import { getIconShapeRadius } from '../services/weatherAmbient';
 import type { Transaction } from '../types';
 
 interface TxRowProps {
@@ -12,36 +13,85 @@ interface TxRowProps {
 
 export const TxRow: React.FC<TxRowProps> = ({ tx, onPress }) => {
   const { theme } = useTheme();
-  const { root, getCatMeta, getAccountById, fmtMoney, curOf } = useFinora();
+  const { root, phase2, getCatMeta, getAccountById, fmtMoney, curOf } = useFinora();
   const meta = getCatMeta(tx.type === 'transfer' ? 'Transfer' : tx.category);
   const acc = getAccountById(tx.accountId);
   const toAcc = tx.toAccountId ? getAccountById(tx.toAccountId) : null;
   const isInc = tx.type === 'income';
   const isTr = tx.type === 'transfer';
-  const sub =
-    isTr && toAcc ? `${acc.name} → ${toAcc.name} · ${tx.date}` : `${tx.category} · ${acc.name} · ${tx.date}`;
+
+  const layout = phase2.txRowLayout;
+  const iconSize = layout.compactRows ? 36 : 42;
+  const iconRadius = getIconShapeRadius(phase2.iconStyle.shape, iconSize);
+
+  const subParts: string[] = [];
+  if (isTr && toAcc) {
+    if (layout.showAccount) subParts.push(`${acc.name} → ${toAcc.name}`);
+  } else {
+    subParts.push(tx.category);
+    if (layout.showAccount) subParts.push(acc.name);
+  }
+  if (layout.showDate && tx.date) subParts.push(tx.date);
+  if (layout.showTime && tx.time) subParts.push(tx.time);
+  const sub = subParts.join(' · ');
 
   return (
     <Pressable
       onPress={onPress}
-      style={[styles.row, { backgroundColor: theme.surface, borderColor: theme.border }]}
+      style={[
+        styles.row,
+        {
+          backgroundColor: theme.surface,
+          borderColor: theme.border,
+          paddingVertical: layout.compactRows ? 9 : 13,
+          paddingHorizontal: layout.compactRows ? 11 : 13,
+        },
+      ]}
     >
       <View style={styles.left}>
-        <View style={[styles.iconBox, { backgroundColor: meta.bg }]}>
-          <Ionicons name={meta.icon as keyof typeof Ionicons.glyphMap} size={20} color={meta.text} />
+        <View
+          style={[
+            styles.iconBox,
+            {
+              width: iconSize,
+              height: iconSize,
+              borderRadius: iconRadius,
+              backgroundColor: phase2.iconStyle.filled ? meta.hex : meta.bg,
+            },
+          ]}
+        >
+          <Ionicons
+            name={meta.icon as keyof typeof Ionicons.glyphMap}
+            size={layout.compactRows ? 17 : 20}
+            color={phase2.iconStyle.filled ? '#FFFFFF' : meta.text}
+          />
         </View>
         <View style={styles.info}>
           <View style={styles.titleRow}>
             <Text style={[styles.title, { color: theme.textPrimary }]} numberOfLines={1}>
               {tx.title}
             </Text>
-            {tx.attachmentName ? (
+            {layout.showImageIndicator && tx.attachmentName ? (
               <Ionicons name="attach" size={14} color={theme.brand} />
             ) : null}
+            {layout.showExcludedIndicator && acc.excluded ? (
+              <Ionicons name="eye-off-outline" size={12} color={theme.textMuted} />
+            ) : null}
           </View>
-          <Text style={[styles.sub, { color: theme.textMuted }]} numberOfLines={1}>
-            {sub}
-          </Text>
+          {sub ? (
+            <Text style={[styles.sub, { color: theme.textMuted }]} numberOfLines={1}>
+              {sub}
+            </Text>
+          ) : null}
+          {layout.showLabels && tx.labels && tx.labels.length > 0 && !layout.compactRows ? (
+            <View style={styles.labelRow}>
+              {tx.labels.slice(0, 3).map((lb) => (
+                <View key={lb} style={[styles.labelPill, { backgroundColor: theme.brandSoft }]}>
+                  <Text style={{ fontSize: 10, fontWeight: '700', color: theme.brand }}>#{lb}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
         </View>
       </View>
       <Text
@@ -63,7 +113,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 13,
     borderRadius: 18,
     borderWidth: 1,
     marginBottom: 8,
@@ -75,9 +124,6 @@ const styles = StyleSheet.create({
     gap: 11,
   },
   iconBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -96,6 +142,17 @@ const styles = StyleSheet.create({
   sub: {
     fontSize: 11,
     marginTop: 2,
+  },
+  labelRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 4,
+    marginTop: 5,
+  },
+  labelPill: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 999,
   },
   amount: {
     fontSize: 14,

@@ -1,8 +1,9 @@
 import { convert, currentMonthId, monthPrefix, byNewest, chartSeries, payCycle, periodDays, nowTime, todayISO } from '../utils/finance';
 import { useTheme } from './ThemeContext';
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, Share, Text, View } from 'react-native';
 import { validateBackup } from '../services/validateBackup';
+import { detectCityAndWeather, fetchLiveWeatherForCity } from '../services/weatherAmbient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   ACCOUNT_COLORS,
@@ -15,6 +16,7 @@ import type {
   AddTxDraft,
   CategoryMeta,
   CurrencyMeta,
+  Phase2Config,
   ProfileData,
   QuickTemplate,
   RecurringBill,
@@ -26,6 +28,152 @@ import type {
 const STORAGE_KEY = '@finora_native_v1';
 const RECOVERY_KEY = '@finora_native_recovery_v1';
 const DAMAGED_KEY = '@finora_native_damaged_v1';
+
+export const DEFAULT_PHASE2: Phase2Config = {
+  addedWidgets: {
+    'financial-summary': true,
+    'quick-add': true,
+    'recent-tx': true,
+    'today-widget': true,
+  },
+  formats: {
+    language: 'English',
+    calendarFormat: 'Same as app language',
+    weekStart: 'Monday',
+    monthStartDay: 1,
+    monthLastWorkingDay: false,
+    fyStartMonth: 'April',
+    shortAmounts: false,
+    allowDecimals: true,
+    hideKeyboard: false,
+    pickerStyle: 'sheet',
+    outlinedPills: false,
+    largePills: false,
+    autofill: {
+      enabled: true,
+      names: true,
+      amount: true,
+      txType: true,
+      account: true,
+      category: true,
+      description: true,
+      labels: true,
+      place: false,
+      person: false,
+    },
+  },
+  navBar: {
+    customEnabled: false,
+    style: 'Material You',
+    align: 'Center',
+    fabPos: 'Default FAB',
+    itemContent: 'Icon and label',
+    labelVisibility: 'Always show',
+    labelPos: 'Below',
+    indicatorShape: 'Full pill',
+    selectedStyle: 'Translucent',
+    barBg: 'Solid',
+    barOpacity: 100,
+    barHeight: 68,
+    destinations: ['home', 'accounts', 'reports', 'search', 'tools'],
+  },
+  homeLayout: {
+    balanceStyle: 'Bold',
+    overviewStyle: 'Glance',
+  },
+  profileShortcuts: ['hide-amounts', 'data-backup', 'export', 'customize'],
+  iconStyle: {
+    filled: false,
+    weight: 400,
+    opticalSize: 24,
+    grade: 0,
+    shape: 'Squircle',
+  },
+  txRowLayout: {
+    showDate: true,
+    showTime: false,
+    showAccount: true,
+    showLabels: true,
+    showBudget: false,
+    showLendBorrow: false,
+    showPlaces: false,
+    showPeople: false,
+    showImageIndicator: true,
+    showExcludedIndicator: true,
+    compactRows: false,
+  },
+  exchangeRates: [
+    { id: 'er-1', from: 'USD', to: 'INR', rate: 84.5, updated: 'Today' },
+    { id: 'er-2', from: 'EUR', to: 'INR', rate: 91.2, updated: 'Today' },
+    { id: 'er-3', from: 'GBP', to: 'INR', rate: 107.8, updated: 'Today' },
+    { id: 'er-4', from: 'AED', to: 'INR', rate: 23.0, updated: 'Today' },
+  ],
+  security: {
+    fingerprint: false,
+    pinEnabled: false,
+    pinCode: '',
+    reminderLead: 'Same day · 8:00 PM',
+    budgetAlerts: true,
+    quietHours: false,
+    quietStart: '22:00',
+    quietEnd: '08:00',
+    vibration: true,
+  },
+  labs: {
+    hideWidgetAmounts: false,
+    widgetBgOpacity: 95,
+  },
+  ambient: {
+    enabled: true,
+    mode: 'auto',
+    intensity: 'balanced',
+    liveWeatherEnabled: true,
+    city: '',
+    lat: null,
+    lon: null,
+    lastWeatherCode: null,
+    lastTempC: null,
+    lastWeatherLabel: '',
+    lastFetchedAt: 0,
+  },
+};
+
+export function mergePhase2(saved?: Partial<Phase2Config>): Phase2Config {
+  if (!saved) return DEFAULT_PHASE2;
+  return {
+    addedWidgets: { ...DEFAULT_PHASE2.addedWidgets, ...(saved.addedWidgets || {}) },
+    formats: {
+      ...DEFAULT_PHASE2.formats,
+      ...(saved.formats || {}),
+      autofill: {
+        ...DEFAULT_PHASE2.formats.autofill,
+        ...(saved.formats?.autofill || {}),
+      },
+    },
+    navBar: {
+      ...DEFAULT_PHASE2.navBar,
+      ...(saved.navBar || {}),
+      destinations:
+        saved.navBar?.destinations && saved.navBar.destinations.length >= 2
+          ? saved.navBar.destinations
+          : DEFAULT_PHASE2.navBar.destinations,
+    },
+    homeLayout: { ...DEFAULT_PHASE2.homeLayout, ...(saved.homeLayout || {}) },
+    profileShortcuts:
+      saved.profileShortcuts && saved.profileShortcuts.length > 0
+        ? saved.profileShortcuts
+        : DEFAULT_PHASE2.profileShortcuts,
+    iconStyle: { ...DEFAULT_PHASE2.iconStyle, ...(saved.iconStyle || {}) },
+    txRowLayout: { ...DEFAULT_PHASE2.txRowLayout, ...(saved.txRowLayout || {}) },
+    exchangeRates:
+      Array.isArray(saved.exchangeRates) && saved.exchangeRates.length > 0
+        ? saved.exchangeRates
+        : DEFAULT_PHASE2.exchangeRates,
+    security: { ...DEFAULT_PHASE2.security, ...(saved.security || {}) },
+    labs: { ...DEFAULT_PHASE2.labs, ...(saved.labs || {}) },
+    ambient: { ...DEFAULT_PHASE2.ambient, ...(saved.ambient || {}) },
+  };
+}
 
 export function createProfileData(name: string, currencyCode = 'INR', withSample = true): ProfileData {
   const now = Date.now();
@@ -172,6 +320,7 @@ export function createDefaultRoot(): RootState {
     },
     prefs: { dailyReminder: false, appLock: false },
     backupSettings: { encrypt: true, deviceAuth: true },
+    phase2: DEFAULT_PHASE2,
   };
 }
 
@@ -207,11 +356,14 @@ interface FinoraContextValue {
   root: RootState;
   profile: ProfileData;
   currency: CurrencyMeta;
+  phase2: Phase2Config;
   toastMsg: string | null;
   showToast: (msg: string) => void;
   navigate: (screen: ScreenName) => void;
   updateRoot: (updater: (prev: RootState) => RootState) => void;
   updateProfile: (updater: (prev: ProfileData) => ProfileData) => void;
+  updatePhase2: (updater: (prev: Phase2Config) => Phase2Config) => void;
+  refreshLiveWeather: (cityOverride?: string) => Promise<boolean>;
   fmtMoney: (n: number, code?: string) => string;
   fmtShort: (n: number, code?: string) => string;
   getAllExpenseCats: () => CategoryMeta[];
@@ -249,6 +401,7 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [damagedRaw, setDamagedRaw] = useState<string | null>(null);
   const [hasRecovery, setHasRecovery] = useState(false);
+  const weatherBootedRef = useRef(false);
   const { theme } = useTheme();
 
   const load = useCallback(async () => {
@@ -259,11 +412,22 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (raw !== null) {
         const parsed = JSON.parse(raw) as Partial<RootState>;
         if (!parsed.profiles?.length) throw new Error('No profiles in saved data');
-        setRoot({ ...createDefaultRoot(), ...parsed, selectedMonth: currentMonthId() });
+        setRoot({
+          ...createDefaultRoot(),
+          ...parsed,
+          phase2: mergePhase2(parsed.phase2),
+          selectedMonth: currentMonthId(),
+        });
       } else {
         // first launch: an empty profile and the welcome screens
         const own = createProfileData('My Profile', 'INR', false);
-        setRoot({ ...createDefaultRoot(), profiles: [own], activeProfileId: own.id, selectedAccountId: own.accounts[0].id, currentScreen: 'onboarding' });
+        setRoot({
+          ...createDefaultRoot(),
+          profiles: [own],
+          activeProfileId: own.id,
+          selectedAccountId: own.accounts[0].id,
+          currentScreen: 'onboarding',
+        });
       }
       setLoadState('ready');
     } catch {
@@ -324,6 +488,55 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [updateRoot]
   );
 
+  const phase2 = useMemo(() => mergePhase2(root.phase2), [root.phase2]);
+
+  const updatePhase2 = useCallback(
+    (updater: (prev: Phase2Config) => Phase2Config) => {
+      updateRoot((prev) => ({
+        ...prev,
+        phase2: updater(mergePhase2(prev.phase2)),
+      }));
+    },
+    [updateRoot]
+  );
+
+  const refreshLiveWeather = useCallback(
+    async (cityOverride?: string): Promise<boolean> => {
+      const targetCity =
+        typeof cityOverride === 'string' ? cityOverride.trim() : (phase2.ambient.city || '').trim();
+      const res = targetCity
+        ? await fetchLiveWeatherForCity(targetCity)
+        : await detectCityAndWeather();
+      if (!res) return false;
+      updatePhase2((p) => ({
+        ...p,
+        ambient: {
+          ...p.ambient,
+          city: res.city,
+          lat: res.lat,
+          lon: res.lon,
+          lastWeatherCode: res.weatherCode,
+          lastTempC: res.tempC,
+          lastWeatherLabel: res.label,
+          lastFetchedAt: Date.now(),
+        },
+      }));
+      return true;
+    },
+    [phase2.ambient.city, updatePhase2]
+  );
+
+  // Auto-sync live local weather once per session if stale (>30 min) and enabled
+  useEffect(() => {
+    if (loadState !== 'ready' || weatherBootedRef.current) return;
+    weatherBootedRef.current = true;
+    if (!phase2.ambient.enabled || !phase2.ambient.liveWeatherEnabled) return;
+    const stale = Date.now() - (phase2.ambient.lastFetchedAt || 0) > 30 * 60 * 1000;
+    if (stale) {
+      refreshLiveWeather().catch(() => {});
+    }
+  }, [loadState, phase2.ambient.enabled, phase2.ambient.liveWeatherEnabled, phase2.ambient.lastFetchedAt, refreshLiveWeather]);
+
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
     setTimeout(() => {
@@ -352,20 +565,44 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     (n: number, code?: string) => {
       const c = code ? CURRENCIES.find((x) => x.code === code) || currency : currency;
       const val = Number(n) || 0;
-      const absStr = Math.abs(val).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-      return `${val < 0 ? '-' : ''}${c.symbol}${absStr}`;
+      const abs = Math.abs(val);
+      const sign = val < 0 ? '-' : '';
+      if (phase2.formats.shortAmounts && abs >= 1000) {
+        if (c.code === 'INR') {
+          if (abs >= 1e7) return `${sign}${c.symbol}${(abs / 1e7).toFixed(2).replace(/\.00$/, '')}Cr`;
+          if (abs >= 1e5) return `${sign}${c.symbol}${(abs / 1e5).toFixed(2).replace(/\.00$/, '')}L`;
+          return `${sign}${c.symbol}${(abs / 1e3).toFixed(1).replace(/\.0$/, '')}K`;
+        }
+        if (abs >= 1e9) return `${sign}${c.symbol}${(abs / 1e9).toFixed(2).replace(/\.00$/, '')}B`;
+        if (abs >= 1e6) return `${sign}${c.symbol}${(abs / 1e6).toFixed(2).replace(/\.00$/, '')}M`;
+        return `${sign}${c.symbol}${(abs / 1e3).toFixed(1).replace(/\.0$/, '')}K`;
+      }
+      const decimals = phase2.formats.allowDecimals ? 2 : 0;
+      const absStr = abs.toFixed(decimals).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      return `${sign}${c.symbol}${absStr}`;
     },
-    [currency]
+    [currency, phase2.formats.shortAmounts, phase2.formats.allowDecimals]
   );
 
   const fmtShort = useCallback(
     (n: number, code?: string) => {
       const c = code ? CURRENCIES.find((x) => x.code === code) || currency : currency;
       const val = Math.round(Number(n) || 0);
-      const absStr = Math.abs(val).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-      return `${val < 0 ? '-' : ''}${c.symbol}${absStr}`;
+      const abs = Math.abs(val);
+      const sign = val < 0 ? '-' : '';
+      if (phase2.formats.shortAmounts && abs >= 1000) {
+        if (c.code === 'INR') {
+          if (abs >= 1e7) return `${sign}${c.symbol}${(abs / 1e7).toFixed(1).replace(/\.0$/, '')}Cr`;
+          if (abs >= 1e5) return `${sign}${c.symbol}${(abs / 1e5).toFixed(1).replace(/\.0$/, '')}L`;
+          return `${sign}${c.symbol}${(abs / 1e3).toFixed(1).replace(/\.0$/, '')}K`;
+        }
+        if (abs >= 1e6) return `${sign}${c.symbol}${(abs / 1e6).toFixed(1).replace(/\.0$/, '')}M`;
+        return `${sign}${c.symbol}${(abs / 1e3).toFixed(1).replace(/\.0$/, '')}K`;
+      }
+      const absStr = abs.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      return `${sign}${c.symbol}${absStr}`;
     },
-    [currency]
+    [currency, phase2.formats.shortAmounts]
   );
 
   const getAllExpenseCats = useCallback(
@@ -669,7 +906,12 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     async (jsonStr: string) => {
       try {
         const clean = validateBackup<RootState>(JSON.parse(jsonStr), createDefaultRoot());
-        const next: RootState = { ...clean, currentScreen: 'home', selectedMonth: currentMonthId() };
+        const next: RootState = {
+          ...clean,
+          phase2: mergePhase2(clean.phase2),
+          currentScreen: 'home',
+          selectedMonth: currentMonthId(),
+        };
         await saveRecovery();
         setRoot(next);
         persist(next);
@@ -712,7 +954,12 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             if (current !== null) await AsyncStorage.setItem(DAMAGED_KEY, current);
             const copy = await AsyncStorage.getItem(RECOVERY_KEY);
             const clean = validateBackup<RootState>(JSON.parse(copy ?? ''), createDefaultRoot());
-            const next: RootState = { ...clean, currentScreen: 'home', selectedMonth: currentMonthId() };
+            const next: RootState = {
+              ...clean,
+              phase2: mergePhase2(clean.phase2),
+              currentScreen: 'home',
+              selectedMonth: currentMonthId(),
+            };
             await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
             setRoot(next);
             setLoadState('ready');
@@ -748,11 +995,14 @@ export const FinoraProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         root,
         profile,
         currency,
+        phase2,
         toastMsg,
         showToast,
         navigate,
         updateRoot,
         updateProfile,
+        updatePhase2,
+        refreshLiveWeather,
         fmtMoney,
         fmtShort,
         getAllExpenseCats,

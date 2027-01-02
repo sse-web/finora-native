@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useFinora } from '../context/FinoraContext';
 import { getAppIcon } from '../services/appIcon';
+import { resolveAmbientEffect } from '../services/weatherAmbient';
 import { TxRow } from '../components/TxRow';
 import { BottomSheetModal } from '../components/BottomSheetModal';
 import type { HomeWidgetsConfig, ScreenName, Transaction } from '../types';
@@ -63,6 +64,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenProfile, onSelectT
   const {
     root,
     profile,
+    phase2,
     updateRoot,
     updateProfile,
     navigate,
@@ -81,7 +83,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenProfile, onSelectT
   const [monthModal, setMonthModal] = useState(false);
   const [balanceSheet, setBalanceSheet] = useState(false);
   const [balanceTab, setBalanceTab] = useState<'account' | 'currency'>('account');
-  const [changelogOpen, setChangelogOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [lastRepeatedId, setLastRepeatedId] = useState<string | null>(null);
 
@@ -90,6 +91,20 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenProfile, onSelectT
   const bd = getCategoryBreakdown();
   const activeAccounts = profile.accounts.filter((a) => !a.archived);
   const iconSource = getAppIcon(appIconId).source;
+  const ambientInfo = useMemo(() => resolveAmbientEffect(phase2.ambient), [phase2.ambient]);
+  const balanceStyle = phase2.homeLayout.balanceStyle;
+  const overviewStyle = phase2.homeLayout.overviewStyle;
+  const isFrostedHero = balanceStyle === 'Frosted';
+  const heroColors: [string, string, string] =
+    balanceStyle === 'Colourful'
+      ? ['#0F7653', '#0D9488', '#0284C7']
+      : isFrostedHero
+      ? [theme.surface, theme.surfaceMuted, theme.surface]
+      : [theme.brand, theme.brandDark, theme.brandDeep];
+  const heroText = isFrostedHero ? theme.textPrimary : '#FFFFFF';
+  const heroMuted = isFrostedHero ? theme.textSecondary : 'rgba(255,255,255,0.85)';
+  const heroPillBg = isFrostedHero ? theme.brandSoft : 'rgba(255,255,255,0.18)';
+  const heroStripBg = isFrostedHero ? theme.surfaceMuted : 'rgba(0,0,0,0.18)';
 
   const isWidgetOn = (key: WidgetKey): boolean => {
     const val = root.homeWidgets[key];
@@ -197,7 +212,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenProfile, onSelectT
         onPress={() => navigate(target)}
         style={[
           styles.bentoCard,
-          { backgroundColor: theme.surface, borderColor: theme.border, borderRadius: cardRadius },
+          {
+            width: overviewStyle === 'Classic' ? '100%' : '48.3%',
+            paddingVertical: overviewStyle === 'Detailed' ? 16 : 14,
+            backgroundColor: theme.surface,
+            borderColor: theme.border,
+            borderRadius: cardRadius,
+          },
         ]}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -240,7 +261,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenProfile, onSelectT
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Pressable
-            onPress={() => setChangelogOpen(true)}
+            onPress={() => navigate('changelog')}
             style={[styles.newPill, { backgroundColor: theme.brandSoft }]}
           >
             <Ionicons name="sparkles" size={12} color={theme.brand} />
@@ -262,11 +283,29 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenProfile, onSelectT
         </View>
       </View>
 
-      {/* Greeting + Status Links */}
+      {/* Greeting + Live Weather / Season Pill + Status Links */}
       <View>
-        <Text style={{ fontSize: 20, fontWeight: '800', color: theme.textPrimary }}>
-          {getGreeting()}, {profile.name.split(' ')[0]}
-        </Text>
+        <View style={styles.rowBetween}>
+          <Text style={{ fontSize: 20, fontWeight: '800', color: theme.textPrimary, flex: 1 }} numberOfLines={1}>
+            {getGreeting()}, {profile.name.split(' ')[0]}
+          </Text>
+          <Pressable
+            onPress={() => navigate('seasons-festivals')}
+            style={[
+              styles.newPill,
+              {
+                backgroundColor: phase2.ambient.enabled ? theme.brandSoft : theme.surfaceMuted,
+                borderWidth: 1,
+                borderColor: theme.border,
+              },
+            ]}
+          >
+            <Text style={{ fontSize: 12 }}>{ambientInfo.emoji}</Text>
+            <Text style={{ fontSize: 11, fontWeight: '700', color: theme.brand }} numberOfLines={1}>
+              {phase2.ambient.enabled ? ambientInfo.pillText : 'Ambient Off'}
+            </Text>
+          </Pressable>
+        </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 }}>
           <Pressable onPress={() => navigate('backup')} style={styles.inlineLink}>
             <Ionicons name="cloud-done-outline" size={13} color={theme.brand} />
@@ -285,47 +324,60 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenProfile, onSelectT
         </View>
       </View>
 
-      {/* Hero Total Balance Card */}
+      {/* Hero Total Balance Card (Bold / Frosted / Colourful) */}
       <LinearGradient
-        colors={[theme.brand, theme.brandDark, theme.brandDeep]}
+        colors={heroColors}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
-        style={[styles.heroCard, { borderRadius: Math.max(cardRadius, 20) }]}
+        style={[
+          styles.heroCard,
+          {
+            borderRadius: Math.max(cardRadius, 20),
+            borderWidth: isFrostedHero ? 1 : 0,
+            borderColor: theme.border,
+          },
+        ]}
       >
         <View style={styles.rowBetween}>
           <Pressable onPress={() => setBalanceSheet(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: '700' }}>Total balance</Text>
-            <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.85)" />
+            <Text style={{ color: heroMuted, fontSize: 13, fontWeight: '700' }}>Total balance</Text>
+            <Ionicons name="chevron-forward" size={14} color={heroMuted} />
           </Pressable>
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Pressable onPress={() => setMonthModal(true)} style={styles.heroPill}>
-              <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>{root.selectedMonth}</Text>
-              <Ionicons name="chevron-down" size={12} color="#FFFFFF" />
+            <Pressable onPress={() => setMonthModal(true)} style={[styles.heroPill, { backgroundColor: heroPillBg }]}>
+              <Text style={{ color: isFrostedHero ? theme.brand : '#FFFFFF', fontSize: 11, fontWeight: '700' }}>
+                {root.selectedMonth}
+              </Text>
+              <Ionicons name="chevron-down" size={12} color={isFrostedHero ? theme.brand : '#FFFFFF'} />
             </Pressable>
             <Pressable
               onPress={() => updateRoot((r) => ({ ...r, hideBalance: !r.hideBalance }))}
-              style={styles.heroEye}
+              style={[styles.heroEye, { backgroundColor: heroPillBg }]}
             >
-              <Ionicons name={root.hideBalance ? 'eye-off-outline' : 'eye-outline'} size={16} color="#FFFFFF" />
+              <Ionicons
+                name={root.hideBalance ? 'eye-off-outline' : 'eye-outline'}
+                size={16}
+                color={isFrostedHero ? theme.brand : '#FFFFFF'}
+              />
             </Pressable>
           </View>
         </View>
 
-        <Text style={styles.heroBalance}>{masked(fmtMoney(totals.totalBalance))}</Text>
+        <Text style={[styles.heroBalance, { color: heroText }]}>{masked(fmtMoney(totals.totalBalance))}</Text>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
           {overBudgetBy > 0 ? (
-            <View style={[styles.statusBadge, { backgroundColor: 'rgba(244, 63, 94, 0.28)' }]}>
-              <Ionicons name="alert-circle" size={12} color="#FECDD3" />
-              <Text style={{ color: '#FFE4E6', fontSize: 11, fontWeight: '700' }}>
+            <View style={[styles.statusBadge, { backgroundColor: isFrostedHero ? theme.dangerSoft : 'rgba(244, 63, 94, 0.28)' }]}>
+              <Ionicons name="alert-circle" size={12} color={isFrostedHero ? theme.danger : '#FECDD3'} />
+              <Text style={{ color: isFrostedHero ? theme.danger : '#FFE4E6', fontSize: 11, fontWeight: '700' }}>
                 Over by {masked(fmtShort(overBudgetBy))}
               </Text>
             </View>
           ) : (
-            <View style={[styles.statusBadge, { backgroundColor: 'rgba(255,255,255,0.18)' }]}>
-              <Ionicons name="checkmark-circle" size={12} color="#A7F3D0" />
-              <Text style={{ color: '#ECFDF5', fontSize: 11, fontWeight: '700' }}>
+            <View style={[styles.statusBadge, { backgroundColor: heroPillBg }]}>
+              <Ionicons name="checkmark-circle" size={12} color={isFrostedHero ? theme.brand : '#A7F3D0'} />
+              <Text style={{ color: isFrostedHero ? theme.brand : '#ECFDF5', fontSize: 11, fontWeight: '700' }}>
                 {totals.budgetPct}% of budget · {masked(fmtShort(totals.dailySafe))}/day safe
               </Text>
             </View>
@@ -333,20 +385,20 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenProfile, onSelectT
         </View>
 
         {/* In / Out / Kept Strip */}
-        <View style={styles.heroStrip}>
+        <View style={[styles.heroStrip, { backgroundColor: heroStripBg }]}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.heroStripLabel}>In</Text>
-            <Text style={styles.heroStripVal}>{masked(fmtShort(totals.totalIn))}</Text>
+            <Text style={[styles.heroStripLabel, { color: heroMuted }]}>In</Text>
+            <Text style={[styles.heroStripVal, { color: heroText }]}>{masked(fmtShort(totals.totalIn))}</Text>
           </View>
-          <View style={[styles.heroDivider]} />
+          <View style={[styles.heroDivider, { backgroundColor: isFrostedHero ? theme.border : 'rgba(255,255,255,0.18)' }]} />
           <View style={{ flex: 1, paddingLeft: 10 }}>
-            <Text style={styles.heroStripLabel}>Out</Text>
-            <Text style={styles.heroStripVal}>{masked(fmtShort(totals.totalOut))}</Text>
+            <Text style={[styles.heroStripLabel, { color: heroMuted }]}>Out</Text>
+            <Text style={[styles.heroStripVal, { color: heroText }]}>{masked(fmtShort(totals.totalOut))}</Text>
           </View>
-          <View style={[styles.heroDivider]} />
+          <View style={[styles.heroDivider, { backgroundColor: isFrostedHero ? theme.border : 'rgba(255,255,255,0.18)' }]} />
           <View style={{ flex: 1, paddingLeft: 10 }}>
-            <Text style={styles.heroStripLabel}>Kept</Text>
-            <Text style={styles.heroStripVal}>{masked(fmtShort(totals.kept))}</Text>
+            <Text style={[styles.heroStripLabel, { color: heroMuted }]}>Kept</Text>
+            <Text style={[styles.heroStripVal, { color: heroText }]}>{masked(fmtShort(totals.kept))}</Text>
           </View>
         </View>
       </LinearGradient>
@@ -641,23 +693,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenProfile, onSelectT
         </ScrollView>
       </BottomSheetModal>
 
-      {/* What's New Sheet */}
-      <BottomSheetModal visible={changelogOpen} title="What's New in Finora" onClose={() => setChangelogOpen(false)}>
-        <View style={{ gap: 10 }}>
-          {[
-            '48 custom Finora App Icons with native Android icon switching in Customize',
-            'A4 Statement Preview & one-tap PDF export in Reports and Search',
-            'Native Date & Time pickers on Add/Edit Transaction',
-            'Customizable Overview Bento Grid with 21+ live financial cards',
-            'AMOLED Just Black mode, 9 Color Styles, Corner Radius & Round FAB',
-          ].map((item) => (
-            <View key={item} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
-              <Ionicons name="checkmark-circle" size={17} color={theme.brand} style={{ marginTop: 1 }} />
-              <Text style={{ flex: 1, fontSize: 13, color: theme.textPrimary, lineHeight: 19 }}>{item}</Text>
-            </View>
-          ))}
-        </View>
-      </BottomSheetModal>
     </ScrollView>
   );
 };

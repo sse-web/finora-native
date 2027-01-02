@@ -21,12 +21,38 @@ import { ReportsScreen } from '../screens/ReportsScreen';
 import { SearchScreen } from '../screens/SearchScreen';
 import { ToolsScreen } from '../screens/ToolsScreen';
 import { CustomizeScreen } from '../screens/CustomizeScreen';
+import { Phase2Screens, ALL_PROFILE_SHORTCUTS } from '../screens/Phase2Screens';
 import { BottomNav } from '../components/BottomNav';
 import { BottomSheetModal } from '../components/BottomSheetModal';
 import { Toast } from '../components/Toast';
+import { AmbientOverlay } from '../components/AmbientOverlay';
 import type { ScreenName, ThemeMode, Transaction } from '../types';
 
 const TAB_SCREENS: ScreenName[] = ['home', 'accounts', 'reports', 'search', 'tools'];
+
+const PHASE2_SCREENS: ScreenName[] = [
+  'seasons-festivals',
+  'widgets-gallery',
+  'formats',
+  'nav-bar',
+  'home-layout',
+  'profile-shortcuts',
+  'icon-style',
+  'tx-row-layout',
+  'reorder-accounts',
+  'exchange-rates',
+  'web-companion',
+  'security-reminders',
+  'labs',
+  'feedback-beta',
+  'legal-info',
+  'privacy-policy',
+  'changelog',
+  'terms-of-use',
+  'licenses',
+];
+
+const LEGAL_SUBS: ScreenName[] = ['privacy-policy', 'terms-of-use', 'licenses'];
 
 export const AppNavigator: React.FC = () => {
   const { theme, isDark, mode, roundFab, setMode } = useTheme();
@@ -34,6 +60,7 @@ export const AppNavigator: React.FC = () => {
     root,
     profile,
     currency,
+    phase2,
     toastMsg,
     showToast,
     navigate,
@@ -53,12 +80,20 @@ export const AppNavigator: React.FC = () => {
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
 
   const screen = root.currentScreen;
-  const showBottomBar = TAB_SCREENS.includes(screen);
+  const activeTabs =
+    phase2.navBar.customEnabled && phase2.navBar.destinations.length >= 2
+      ? phase2.navBar.destinations
+      : TAB_SCREENS;
+  const showBottomBar = TAB_SCREENS.includes(screen) || activeTabs.includes(screen);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (screen === 'home' || screen === 'onboarding') return false;
-      if (screen === 'customize') {
+      if (LEGAL_SUBS.includes(screen)) {
+        navigate('legal-info');
+        return true;
+      }
+      if (screen === 'customize' || PHASE2_SCREENS.includes(screen)) {
         navigate('settings');
         return true;
       }
@@ -70,6 +105,9 @@ export const AppNavigator: React.FC = () => {
   }, [screen, navigate]);
 
   const renderScreen = () => {
+    if (PHASE2_SCREENS.includes(screen)) {
+      return <Phase2Screens />;
+    }
     switch (screen) {
       case 'onboarding':
         return <OnboardingScreen />;
@@ -126,13 +164,52 @@ export const AppNavigator: React.FC = () => {
     ]);
   };
 
+  const handleProfileShortcut = (id: string) => {
+    setProfileSheetOpen(false);
+    switch (id) {
+      case 'hide-amounts':
+        updateRoot((r) => ({ ...r, hideBalance: !r.hideBalance }));
+        break;
+      case 'data-backup':
+        navigate('backup');
+        break;
+      case 'export':
+        navigate('reports');
+        break;
+      case 'customize':
+        navigate('customize');
+        break;
+      case 'web-companion':
+        navigate('web-companion');
+        break;
+      case 'currency-converter':
+        navigate('converter');
+        break;
+      case 'seasons-festivals':
+        navigate('seasons-festivals');
+        break;
+      case 'search':
+        navigate('search');
+        break;
+      default:
+        navigate('settings');
+        break;
+    }
+  };
+
   const txCat = selectedTx ? getCatMeta(selectedTx.category) : null;
+  const activeShortcutItems = phase2.profileShortcuts
+    .map((id) => ALL_PROFILE_SHORTCUTS.find((s) => s.id === id))
+    .filter((x): x is (typeof ALL_PROFILE_SHORTCUTS)[number] => Boolean(x));
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]} edges={['top', 'left', 'right']}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
-      <View style={{ flex: 1 }}>{renderScreen()}</View>
+      <View style={{ flex: 1 }}>
+        {renderScreen()}
+        <AmbientOverlay />
+      </View>
 
       {showBottomBar && (
         <>
@@ -237,53 +314,46 @@ export const AppNavigator: React.FC = () => {
           ))}
         </View>
 
-        {/* 2x2 Shortcuts */}
+        {/* Dynamic Profile Shortcuts Header */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+          <Text style={{ fontSize: 12, fontWeight: '700', color: theme.textMuted }}>QUICK SHORTCUTS</Text>
+          <TouchableOpacity
+            onPress={() => {
+              setProfileSheetOpen(false);
+              navigate('profile-shortcuts');
+            }}
+          >
+            <Text style={{ fontSize: 12, fontWeight: '700', color: theme.brand }}>Edit</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Dynamic 2x2 Shortcuts */}
         <View style={styles.shortcutGrid}>
-          <TouchableOpacity
-            onPress={() => {
-              updateRoot((r) => ({ ...r, hideBalance: !r.hideBalance }));
-              setProfileSheetOpen(false);
-            }}
-            style={[styles.shortcutCard, { backgroundColor: theme.surfaceMuted }]}
-          >
-            <Ionicons name={root.hideBalance ? 'eye-outline' : 'eye-off-outline'} size={20} color={theme.brand} />
-            <Text style={{ fontWeight: '700', color: theme.textPrimary, marginTop: 6 }}>
-              {root.hideBalance ? 'Show amounts' : 'Hide amounts'}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => {
-              setProfileSheetOpen(false);
-              navigate('backup');
-            }}
-            style={[styles.shortcutCard, { backgroundColor: theme.surfaceMuted }]}
-          >
-            <Ionicons name="cloud-upload-outline" size={20} color={theme.brand} />
-            <Text style={{ fontWeight: '700', color: theme.textPrimary, marginTop: 6 }}>Data & Backup</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => {
-              setProfileSheetOpen(false);
-              navigate('reports');
-            }}
-            style={[styles.shortcutCard, { backgroundColor: theme.surfaceMuted }]}
-          >
-            <Ionicons name="share-outline" size={20} color={theme.brand} />
-            <Text style={{ fontWeight: '700', color: theme.textPrimary, marginTop: 6 }}>Export & PDF</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => {
-              setProfileSheetOpen(false);
-              navigate('customize');
-            }}
-            style={[styles.shortcutCard, { backgroundColor: theme.surfaceMuted }]}
-          >
-            <Ionicons name="color-palette-outline" size={20} color={theme.brand} />
-            <Text style={{ fontWeight: '700', color: theme.textPrimary, marginTop: 6 }}>Customize</Text>
-          </TouchableOpacity>
+          {activeShortcutItems.map((sc) => {
+            const isHide = sc.id === 'hide-amounts';
+            const iconName = isHide
+              ? root.hideBalance
+                ? 'eye-outline'
+                : 'eye-off-outline'
+              : sc.icon;
+            const titleText = isHide
+              ? root.hideBalance
+                ? 'Show amounts'
+                : 'Hide amounts'
+              : sc.title;
+            return (
+              <TouchableOpacity
+                key={sc.id}
+                onPress={() => handleProfileShortcut(sc.id)}
+                style={[styles.shortcutCard, { backgroundColor: theme.surfaceMuted }]}
+              >
+                <Ionicons name={iconName} size={20} color={theme.brand} />
+                <Text style={{ fontWeight: '700', color: theme.textPrimary, marginTop: 6 }} numberOfLines={1}>
+                  {titleText}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
         <TouchableOpacity

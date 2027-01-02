@@ -27,6 +27,7 @@ import { DonutSvg } from '../components/SvgCharts';
 import { decryptBackup, encryptBackup, isEncryptedBackup, MIN_PASSPHRASE } from '../services/backupCrypto';
 import { readCsv } from '../services/csv';
 import { checkForUpdates } from '../services/updater';
+import { resolveAmbientEffect } from '../services/weatherAmbient';
 import type { HomeWidgetsConfig, ScreenName, Transaction } from '../types';
 
 const SUGGESTED_GOALS = [
@@ -57,6 +58,7 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
     root,
     profile,
     currency,
+    phase2,
     navigate,
     updateRoot,
     updateProfile,
@@ -143,8 +145,6 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
   const [paydaySheet, setPaydaySheet] = useState(false);
   const [labelsSheet, setLabelsSheet] = useState(false);
   const [newLabelText, setNewLabelText] = useState('');
-  const [changelogSheet, setChangelogSheet] = useState(false);
-  const [legalSheet, setLegalSheet] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
 
   const totals = getTotals();
@@ -1366,29 +1366,120 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
   }
 
   // =========================================================================
-  // 11. SETTINGS
+  // 11. SETTINGS (PHASE 2 COMPLETE — NO PRO SYSTEM, DEDICATED PAGES)
   // =========================================================================
-  const appVersion = Constants.expoConfig?.version || '1.0.0';
-  const buildNumber = String(Constants.expoConfig?.android?.versionCode || 10000);
+  const appVersion = Constants.expoConfig?.version || '2.0.0';
+  const buildNumber = String(Constants.expoConfig?.android?.versionCode || 20000);
+  const ambientInfo = resolveAmbientEffect(phase2.ambient);
+
+  const SettingsNavRow = ({
+    icon,
+    title,
+    sub,
+    target,
+    last = false,
+  }: {
+    icon: keyof typeof Ionicons.glyphMap;
+    title: string;
+    sub: string;
+    target: ScreenName;
+    last?: boolean;
+  }) => (
+    <TouchableOpacity
+      onPress={() => navigate(target)}
+      style={[styles.actionRow, last ? { borderBottomWidth: 0 } : { borderBottomColor: theme.border }]}
+    >
+      <Ionicons name={icon} size={20} color={theme.brand} />
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontWeight: '700', color: theme.textPrimary }}>{title}</Text>
+        <Text style={{ fontSize: 12, color: theme.textMuted }} numberOfLines={1}>
+          {sub}
+        </Text>
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
+    </TouchableOpacity>
+  );
 
   return (
     <View style={[styles.container, { backgroundColor: theme.bg }]}>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
         <Header title="Settings" />
 
+        {/* Appearance & Personalization */}
         <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <Text style={[styles.sectionHead, { color: theme.textPrimary, marginTop: 0 }]}>Preferences</Text>
-          <TouchableOpacity onPress={() => navigate('customize')} style={[styles.actionRow, { borderBottomColor: theme.border }]}>
-            <Ionicons name="color-palette-outline" size={20} color={theme.brand} />
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontWeight: '700', color: theme.textPrimary }}>Customize Theme & App Icon</Text>
-              <Text style={{ fontSize: 12, color: theme.textMuted }}>
-                AMOLED black, 9 color styles, corners, FAB & 48 Finora logos
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
-          </TouchableOpacity>
+          <Text style={[styles.sectionHead, { color: theme.textPrimary, marginTop: 0 }]}>
+            Appearance & Personalization
+          </Text>
+          <SettingsNavRow
+            icon="snow-outline"
+            title="Seasons, Festivals & Live Weather"
+            sub={
+              phase2.ambient.enabled
+                ? `${ambientInfo.emoji} ${ambientInfo.subtitle}`
+                : 'Ambient effects paused'
+            }
+            target="seasons-festivals"
+          />
+          <SettingsNavRow
+            icon="color-palette-outline"
+            title="Customize Theme & App Icon"
+            sub="AMOLED black, 9 color styles, corners, FAB & 48 Finora logos"
+            target="customize"
+          />
+          <SettingsNavRow
+            icon="home-outline"
+            title="Home Layout"
+            sub={`${phase2.homeLayout.balanceStyle} balance · ${phase2.homeLayout.overviewStyle} overview`}
+            target="home-layout"
+          />
+          <SettingsNavRow
+            icon="menu-outline"
+            title="Navigation Bar"
+            sub={
+              phase2.navBar.customEnabled
+                ? `${phase2.navBar.style} · ${phase2.navBar.destinations.length} tabs`
+                : 'Default Material You bar'
+            }
+            target="nav-bar"
+          />
+          <SettingsNavRow
+            icon="shapes-outline"
+            title="Icons & Visuals"
+            sub={`${phase2.iconStyle.shape} shape · ${phase2.iconStyle.filled ? 'Filled' : 'Outlined'}`}
+            target="icon-style"
+          />
+          <SettingsNavRow
+            icon="list-outline"
+            title="Transaction Row Layout"
+            sub={phase2.txRowLayout.compactRows ? 'Compact density' : 'Comfortable density · custom badges'}
+            target="tx-row-layout"
+          />
+          <SettingsNavRow
+            icon="apps-outline"
+            title="Home Screen Widgets"
+            sub={`${Object.values(phase2.addedWidgets).filter(Boolean).length} of 10 widgets active`}
+            target="widgets-gallery"
+          />
+          <SettingsNavRow
+            icon="flash-outline"
+            title="Profile Shortcuts"
+            sub={`${phase2.profileShortcuts.length} quick actions in Profile sheet`}
+            target="profile-shortcuts"
+            last
+          />
+        </View>
 
+        {/* Preferences & Currency */}
+        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <Text style={[styles.sectionHead, { color: theme.textPrimary, marginTop: 0 }]}>
+            Preferences & Formats
+          </Text>
+          <SettingsNavRow
+            icon="language-outline"
+            title="Formats, Language & Autofill"
+            sub={`${phase2.formats.language} · ${phase2.formats.weekStart} · ${phase2.formats.shortAmounts ? 'Short amounts' : 'Full amounts'}`}
+            target="formats"
+          />
           <TouchableOpacity onPress={() => setCurrencySheet(true)} style={[styles.actionRow, { borderBottomColor: theme.border }]}>
             <Ionicons name="cash-outline" size={20} color={theme.brand} />
             <View style={{ flex: 1 }}>
@@ -1399,7 +1490,18 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
             </View>
             <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
           </TouchableOpacity>
-
+          <SettingsNavRow
+            icon="swap-horizontal-outline"
+            title="Exchange Rates"
+            sub={`${phase2.exchangeRates.length} custom currency pairs`}
+            target="exchange-rates"
+          />
+          <SettingsNavRow
+            icon="reorder-three-outline"
+            title="Reorder Accounts"
+            sub={`${profile.accounts.filter((a) => !a.archived).length} active accounts`}
+            target="reorder-accounts"
+          />
           <TouchableOpacity onPress={() => setPaydaySheet(true)} style={[styles.actionRow, { borderBottomColor: theme.border }]}>
             <Ionicons name="calendar-outline" size={20} color={theme.brand} />
             <View style={{ flex: 1 }}>
@@ -1408,8 +1510,7 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
             </View>
             <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
           </TouchableOpacity>
-
-          <TouchableOpacity onPress={() => setLabelsSheet(true)} style={[styles.actionRow, { borderBottomColor: theme.border }]}>
+          <TouchableOpacity onPress={() => setLabelsSheet(true)} style={[styles.actionRow, { borderBottomWidth: 0 }]}>
             <Ionicons name="pricetags-outline" size={20} color={theme.brand} />
             <View style={{ flex: 1 }}>
               <Text style={{ fontWeight: '700', color: theme.textPrimary }}>Manage Labels</Text>
@@ -1417,7 +1518,31 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
             </View>
             <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
           </TouchableOpacity>
+        </View>
 
+        {/* Security, Companion & Labs */}
+        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <Text style={[styles.sectionHead, { color: theme.textPrimary, marginTop: 0 }]}>
+            Security, Sync & Labs
+          </Text>
+          <SettingsNavRow
+            icon="lock-closed-outline"
+            title="Security & Reminders"
+            sub={`PIN ${phase2.security.pinEnabled ? 'On' : 'Off'} · ${phase2.security.reminderLead}`}
+            target="security-reminders"
+          />
+          <SettingsNavRow
+            icon="desktop-outline"
+            title="Desktop Web Companion"
+            sub="Local Wi-Fi browser access to your ledger"
+            target="web-companion"
+          />
+          <SettingsNavRow
+            icon="flask-outline"
+            title="Finora Labs"
+            sub="Widget privacy mask & background opacity"
+            target="labs"
+          />
           <View style={[styles.switchRow, { borderBottomColor: theme.border }]}>
             <View style={{ flex: 1 }}>
               <Text style={{ fontWeight: '700', color: theme.textPrimary }}>Daily Reminder</Text>
@@ -1429,7 +1554,6 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
               trackColor={{ true: theme.brand }}
             />
           </View>
-
           <View style={[styles.switchRow, { borderBottomWidth: 0 }]}>
             <View style={{ flex: 1 }}>
               <Text style={{ fontWeight: '700', color: theme.textPrimary }}>App Lock</Text>
@@ -1447,6 +1571,7 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
           </View>
         </View>
 
+        {/* Customize Home Cards */}
         <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <Text style={[styles.sectionHead, { color: theme.textPrimary, marginTop: 0 }]}>Customize Home Cards</Text>
           {WIDGET_LABELS.map((w, idx) => (
@@ -1469,6 +1594,7 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
           ))}
         </View>
 
+        {/* About, Changelog & Legal (Dedicated In-App Pages) */}
         <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <Text style={[styles.sectionHead, { color: theme.textPrimary, marginTop: 0 }]}>About & Updates</Text>
 
@@ -1494,17 +1620,30 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
             </View>
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={() => setChangelogSheet(true)} style={[styles.actionRow, { borderBottomColor: theme.border }]}>
-            <Ionicons name="list-outline" size={20} color={theme.brand} />
-            <Text style={{ flex: 1, fontWeight: '700', color: theme.textPrimary }}>Changelog</Text>
-            <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
-          </TouchableOpacity>
-
-          <TouchableOpacity onPress={() => setLegalSheet(true)} style={[styles.actionRow, { borderBottomColor: theme.border }]}>
-            <Ionicons name="shield-checkmark-outline" size={20} color={theme.brand} />
-            <Text style={{ flex: 1, fontWeight: '700', color: theme.textPrimary }}>Legal & Privacy</Text>
-            <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
-          </TouchableOpacity>
+          <SettingsNavRow
+            icon="sparkles-outline"
+            title="Changelog"
+            sub="Release history & Phase 2 highlights"
+            target="changelog"
+          />
+          <SettingsNavRow
+            icon="shield-checkmark-outline"
+            title="Privacy Policy"
+            sub="100% local-first privacy commitment"
+            target="privacy-policy"
+          />
+          <SettingsNavRow
+            icon="document-text-outline"
+            title="Legal & Info"
+            sub="Privacy Policy, Terms of Use & Open-Source Licenses"
+            target="legal-info"
+          />
+          <SettingsNavRow
+            icon="chatbubble-ellipses-outline"
+            title="Feedback & Beta"
+            sub="Send feedback or join beta testing"
+            target="feedback-beta"
+          />
 
           <TouchableOpacity
             onPress={() => Share.share({ message: 'Manage your finances cleanly offline with Finora!' })}
@@ -1588,21 +1727,6 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({ onSelectTx }) => {
         </View>
       </BottomSheetModal>
 
-      <BottomSheetModal visible={changelogSheet} title="Changelog" onClose={() => setChangelogSheet(false)}>
-        <Text style={{ fontWeight: '800', color: theme.textPrimary, marginBottom: 6 }}>v{appVersion} (Initial Native Release)</Text>
-        <Text style={{ color: theme.textSecondary, lineHeight: 20 }}>
-          • Emerald & White Finora native UI with Dark Mode{'\n'}
-          • Multi-profile support, accounts, EMIs & sub-accounts{'\n'}
-          • Reports, Period Picker, CSV/JSON backup & recovery{'\n'}
-          • Budget, Goals, Net Worth, Split Bill, Lend/Borrow & FX
-        </Text>
-      </BottomSheetModal>
-
-      <BottomSheetModal visible={legalSheet} title="Legal & Privacy" onClose={() => setLegalSheet(false)}>
-        <Text style={{ color: theme.textSecondary, lineHeight: 20 }}>
-          Finora stores all financial records, profiles, and recovery snapshots locally on your device using AsyncStorage. No financial data is uploaded to external servers unless you explicitly export or share a backup file.
-        </Text>
-      </BottomSheetModal>
     </View>
   );
 };
