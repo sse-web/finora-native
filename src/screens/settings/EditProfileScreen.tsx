@@ -49,7 +49,7 @@ export const EditProfileScreen: React.FC = () => {
       avatarShape: shape,
     }));
     if (selectedCur !== profile.currencyCode) {
-      setCurrency(selectedCur, 'relabel');
+      setCurrency(selectedCur);
     }
     showToast('Profile saved');
     goBack();
