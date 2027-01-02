@@ -33,7 +33,9 @@ export const CurrencyConverterScreen: React.FC = () => {
     const bFrom = from === base ? 1 : phase2.exchangeRates.find((r) => r.from === base && r.to === from)?.rate;
     const bTo = to === base ? 1 : phase2.exchangeRates.find((r) => r.from === base && r.to === to)?.rate;
     if (bFrom && bTo && bFrom > 0) return bTo / bFrom;
-    return convert(1, from, to);
+    const fromRate = (CURRENCIES.find((c) => c.code === from) || CURRENCIES[0]).rateToINR;
+    const toRate = (CURRENCIES.find((c) => c.code === to) || CURRENCIES[0]).rateToINR;
+    return convert(1, fromRate, toRate);
   };
 
   const amtNum = parseAmount(convAmt) || 0;

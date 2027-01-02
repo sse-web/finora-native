@@ -22,13 +22,17 @@ import { SearchScreen } from '../screens/SearchScreen';
 import { ToolsScreen } from '../screens/ToolsScreen';
 import { CustomizeScreen } from '../screens/CustomizeScreen';
 import { Phase2Screens, ALL_PROFILE_SHORTCUTS } from '../screens/Phase2Screens';
+import { MoreAppsScreen } from '../screens/settings/MoreAppsScreen';
+import { ExchangeRatesScreen } from '../screens/settings/ExchangeRatesScreen';
+import { CurrencyConverterScreen } from '../screens/tools/CurrencyConverterScreen';
+import { BackupScreen } from '../screens/tools/BackupScreen';
 import { BottomNav } from '../components/BottomNav';
 import { BottomSheetModal } from '../components/BottomSheetModal';
 import { Toast } from '../components/Toast';
 import { AmbientOverlay } from '../components/AmbientOverlay';
 import type { ScreenName, ThemeMode, Transaction } from '../types';
 
-const TAB_SCREENS: ScreenName[] = ['home', 'accounts', 'reports', 'search', 'tools'];
+const TAB_SCREENS: ScreenName[] = ['home', 'accounts', 'reports', 'search'];
 
 const PHASE2_SCREENS: ScreenName[] = [
   'seasons-festivals',

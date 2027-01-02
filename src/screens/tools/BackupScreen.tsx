@@ -9,6 +9,9 @@ import { BottomSheetModal } from '../../components/BottomSheetModal';
 import { decryptBackup, encryptBackup, isEncryptedBackup, MIN_PASSPHRASE } from '../../services/backupCrypto';
 import { confirmDevice } from '../../services/deviceAuth';
 import { readCsv } from '../../services/csv';
+import { CURRENCIES } from '../../theme/colors';
+import { convert, todayISO } from '../../utils/finance';
+import type { Transaction } from '../../types';
 import { pickAutoBackupFolder } from '../../services/autoBackup';
 
 export const BackupScreen: React.FC = () => {
@@ -20,6 +23,7 @@ export const BackupScreen: React.FC = () => {
     updateRoot,
     updateProfile,
     showToast,
+    curOf,
     restoreRecovery,
     clearAllData,
     importBackupJson,
@@ -134,12 +138,43 @@ export const BackupScreen: React.FC = () => {
   };
 
   const handleImportCsv = () => {
-    const rows = readCsv(csvText, profile.accounts);
-    if (!rows.length) return showToast('No valid CSV rows found');
-    updateProfile((p) => ({ ...p, transactions: [...rows, ...p.transactions] }));
+    const { items, skipped } = readCsv(csvText, todayISO());
+    const fallback = profile.accounts.find((a) => !a.archived) || profile.accounts[0];
+    const byName = (name: string) =>
+      profile.accounts.find((a) => !a.archived && a.name.toLowerCase() === name.toLowerCase());
+    const rate = (code: string) => CURRENCIES.find((c) => c.code === code)?.rateToINR;
+    const added: Transaction[] = [];
+    let missed = skipped;
+    items.forEach((row, idx) => {
+      const from = byName(row.account);
+      const to = byName(row.toAccount);
+      if (row.type === 'transfer' && (!from || !to || from.id === to.id)) {
+        missed++;
+        return;
+      }
+      const acc = from || fallback;
+      const source = rate(row.currency);
+      const target = rate(curOf(acc.id));
+      added.push({
+        id: `tx_csv_${Date.now()}_${idx}`,
+        title: row.title,
+        category: row.category,
+        type: row.type,
+        amount: source && target ? convert(row.amount, source, target) : row.amount,
+        accountId: acc.id,
+        toAccountId: row.type === 'transfer' ? to!.id : null,
+        description: row.description,
+        date: row.date,
+        time: row.time,
+        attachmentName: '',
+        labels: row.labels,
+      });
+    });
+    if (added.length === 0) return showToast('No valid rows found (Title,Amount,Category,Date)');
+    updateProfile((p) => ({ ...p, transactions: [...added, ...p.transactions] }));
     setCsvImportModal(false);
     setCsvText('');
-    showToast(`Imported ${rows.length} transactions`);
+    showToast(`Imported ${added.length} transactions${missed ? `, skipped ${missed}` : ''}`);
   };
 
   return (
